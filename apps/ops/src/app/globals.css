@@ -649,3 +649,44 @@ button {
 .protection .fine {
   color: var(--sidebar-muted);
 }
+
+/* Public "Try the apps" page */
+.try-card {
+  max-width: 460px;
+}
+.try-section {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.try-section .section-label {
+  margin: 0;
+}
+.try-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.try-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+@media (max-width: 400px) {
+  .try-buttons {
+    grid-template-columns: 1fr;
+  }
+}
+.try-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  min-height: 48px;
+  border-radius: 10px;
+  text-align: center;
+}
