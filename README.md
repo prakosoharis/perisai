@@ -121,6 +121,25 @@ Code changes reach installed preview builds without a new build, through EAS Upd
 npx eas-cli update --channel preview --message "what changed"   # in each app folder
 ```
 
+### Quick try in Expo Go (limited)
+
+For a quick look on any phone without installing the app, open it in **Expo Go** (free in the App Store and Play Store; it must support SDK 58). Scan with the iPhone camera, or with the scanner inside Expo Go on Android:
+
+| App | QR | Link |
+|---|---|---|
+| Perisai | [docs/expo-go/perisai-client.png](docs/expo-go/perisai-client.png) | `exp://u.expo.dev/666f3c21-fd0f-4d09-ba11-658f650f5558?channel-name=expo-go` |
+| Perisai Crew | [docs/expo-go/perisai-crew.png](docs/expo-go/perisai-crew.png) | `exp://u.expo.dev/8148b33f-e7a4-403f-bb3a-1902c0333429?channel-name=expo-go` |
+
+These always open the latest update on the `expo-go` channel, against the live API. Limits: no background location, no push notifications on Android, Expo Go's icon and name instead of the app's own, and Expo Go may ask you to sign in to an Expo account that can see the project. The app shows a note on its server card when it runs in Expo Go. For the demo, use the preview builds.
+
+Publish a new Expo Go update after code changes (in each app folder):
+
+```bash
+EXPO_GO_UPDATE=1 EXPO_PUBLIC_API_URL=https://perisai-rho-lime.vercel.app npx eas-cli update --branch expo-go --environment preview --message "what changed"
+```
+
+`EXPO_GO_UPDATE=1` gives the update Expo Go's runtime (`exposdk:58.0.0`) instead of the build fingerprint, so it never reaches the installed builds.
+
 Settings that are baked into the native build, so changing them later means a new build:
 
 - `GOOGLE_MAPS_ANDROID_API_KEY`: Android maps (used from milestone 5)
