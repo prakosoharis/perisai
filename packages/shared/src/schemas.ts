@@ -83,3 +83,20 @@ export type BookingRequestInput = z.input<typeof bookingRequestSchema>;
 
 /** Ops puts a crew member on a job, or takes them off. */
 export const assignRequestSchema = z.object({ crewId: z.string().uuid() });
+
+/** A crew member moves their job on: on the way, arrived, checked in, complete. */
+export const crewActionSchema = z.object({
+  action: z.enum(['on_the_way', 'arrived', 'check_in', 'complete']),
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
+});
+
+/** Finishes the car handover once all six photos are in. */
+export const handoverConfirmSchema = z.object({
+  odometerKm: z.number().int().min(0).max(2_000_000),
+  fuel: z.enum(['empty', 'quarter', 'half', 'three_quarters', 'full']),
+  marks: z.string().trim().max(500).optional(),
+});
+
+/** Crew go on or off duty from the app header. */
+export const dutySchema = z.object({ onDuty: z.boolean() });

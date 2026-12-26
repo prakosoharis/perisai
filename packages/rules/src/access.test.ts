@@ -46,6 +46,8 @@ function job(overrides: Partial<JobRecord> = {}): JobRecord {
     price: 42_400,
     tags: ['family'],
     crew: [{ id: hafiz.userId, displayName: 'Hafiz R.', initials: 'HR', roleTitle: 'Licensed security driver', pay: 17_500 }],
+    events: [],
+    handover: null,
     ...overrides,
   };
 }

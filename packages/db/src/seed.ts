@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
 import { brand } from '@perisai/config';
-import { addDays, klAt, klDate, klDateString } from '@perisai/shared';
+import { needsHandover } from '@perisai/rules';
+import { addDays, HANDOVER_SLOTS, klAt, klDate, klDateString, type JobEventType } from '@perisai/shared';
 import { sql } from 'drizzle-orm';
 import type { Db } from './client';
 import { hashPassword } from './password';
+import { samplePhotoPath } from './sample-photos';
 import * as s from './schema';
 import {
   accessLogLines,
@@ -13,6 +15,7 @@ import {
   DEMO_EMAIL_DOMAIN,
   jobs,
   opsUsers,
+  type SeedJob,
   type SeedUser,
 } from './seed-data';
 
@@ -36,6 +39,48 @@ export interface SeedOptions {
 
 const HOUR = 3_600_000;
 
+const MINUTE = 60_000;
+
+/**
+ * The timeline (and car handover with sample photos) for a seeded job that is
+ * already under way or done, so the demo opens on a day in progress.
+ */
+async function seedProgress(tx: Pick<Db, 'insert'>, j: SeedJob, jobId: string, startsAt: Date, endsAt: Date) {
+  const started = ['handover', 'in_progress', 'completed'].includes(j.status);
+  if (j.status !== 'en_route' && !started) return;
+  const crewId = j.crew[0] ? stableId(j.crew[0]) : null;
+  const t = (minutes: number) => new Date(startsAt.getTime() + minutes * MINUTE);
+  const handover = needsHandover({ service: j.service, vehicle: j.vehicle ?? null });
+  const events: [JobEventType, Date][] = [['on_the_way', t(-40)]];
+  if (started) {
+    events.push(['arrived', t(-22)]);
+    if (handover) events.push(['handover_started', t(-19)], ['handover_confirmed', t(-16)]);
+    events.push(['checked_in', t(2)]);
+    if (j.status === 'completed') events.push(['completed', endsAt]);
+  }
+  await tx.insert(s.jobEvents).values(events.map(([type, at]) => ({ jobId, type, at, actorUserId: crewId })));
+  if (!started || !handover) return;
+  await tx.insert(s.handoverPhotos).values(
+    HANDOVER_SLOTS.map((slot, i) => ({
+      jobId,
+      slot,
+      storagePath: samplePhotoPath(slot),
+      contentType: 'image/jpeg',
+      bytes: 0,
+      takenAt: t(-19 + Math.floor(i / 2)),
+      uploadedBy: crewId,
+    })),
+  );
+  await tx.insert(s.handovers).values({
+    jobId,
+    odometerKm: j.handover?.odometerKm ?? 20_000 + Number(j.code.slice(2)) * 7,
+    fuel: j.handover?.fuel ?? 'three_quarters',
+    marks: j.handover?.marks ?? null,
+    confirmedAt: t(-16),
+    confirmedBy: crewId,
+  });
+}
+
 /**
  * Restores the demo data. Safe to run again at any time ("Reset demo"):
  * it clears every job, booking and log row, then upserts the demo users with
@@ -49,7 +94,7 @@ export async function seedDemo(db: Db, { now = new Date(), password }: SeedOptio
 
   await db.transaction(async (tx) => {
     await tx.execute(sql`
-      TRUNCATE access_log, preferred_crew, job_tags, job_crew, job_stops, jobs, bookings,
+      TRUNCATE access_log, preferred_crew, job_events, handover_photos, handovers, job_tags, job_crew, job_stops, jobs, bookings,
         settings, crew_profiles, client_places, client_profiles RESTART IDENTITY
     `);
 
@@ -164,6 +209,7 @@ export async function seedDemo(db: Db, { now = new Date(), password }: SeedOptio
       if (j.tags?.length) {
         await tx.insert(s.jobTags).values(j.tags.map((tag) => ({ jobId: job!.id, tag })));
       }
+      await seedProgress(tx, j, job!.id, startsAt, endsAt);
     }
 
     await tx.insert(s.preferredCrew).values({ clientUserId: stableId('sofia'), crewUserId: stableId('hafiz') });

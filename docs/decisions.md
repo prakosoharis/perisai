@@ -60,3 +60,22 @@ Answers to the open questions from the handoff review (agreed 26 Dec 2026). SPEC
 - **Distance** is measured from the end of the person's previous job that day, else from home, and scored relative to the nearest candidate, so a pickup far away (the airport) does not lower everyone's match.
 - **Assigning** checks every rule again inside one transaction that locks the booking's jobs, so two dashboards cannot fill the same seat. A job is "scheduled" once it has all its crew, and the booking "confirmed" once none of its jobs waits for crew. Crew pay is hours times the crew rate in the settings.
 - **New requests** from milestone 2 are now part of the Needs crew panel: one line per booking in the queue, with a "New" badge for 15 minutes.
+
+## Milestone 4: crew app (defaults agreed with the owner)
+
+| # | Topic | Choice |
+|---|---|---|
+| 1 | Odometer | Typed by crew; the dashboard photo is the proof (no reading from the photo). |
+| 2 | Car handover | Required for a private driver (the client's own car) and for any job that names a vehicle; other jobs skip it. |
+| 3 | Job flow | On my way (from T-2h) -> arrived -> car handover (6 photos) -> on duty -> complete. Without a handover, checking in with the client starts the job. The server enforces the order. |
+| 4 | Keeping photos | The app says photos stay on the job record for 90 days; automatic deletion is not built for the demo. |
+| 5 | Existing marks | Shown to the client; a client "confirm" button is not built yet. |
+| 6 | Photos for ops | Ops may open them through the API; a job detail page in the dashboard can follow. |
+
+- **Private photos.** Handover photos go to a private Vercel Blob store and are served only through `GET /api/v1/jobs/{code}/photos/{slot}` after an access check (assigned crew, the booking client, ops); anyone else gets 403 and a `blocked` log line. Each photo gets a new storage name, so a retake never serves a cached old file.
+- **Photo size.** The crew app shrinks each photo to 1600 px on the long side (about 300 KB) with `expo-image-manipulator` before upload, which keeps uploads fast on mobile data and well under Vercel's 4.5 MB request limit. The server accepts JPEG or PNG up to 4 MB, checked by the file's first bytes.
+- **Time and GPS stamp.** Each photo carries the time it was taken and, when location is allowed, the phone's position.
+- **Sample photos.** Seeded jobs that are under way show six sample drawings (marked "Sample photo") from `apps/ops/public/sample-photos`, so the demo opens on a day in progress. They are not real photos, so they are served as static files.
+- **Duty status.** Crew go on or off duty from the app header; going off duty ends the shift, which starts the rest period the match score checks.
+- **SOS button** is on the job screen as designed; until milestone 6 it explains that SOS is not connected yet.
+

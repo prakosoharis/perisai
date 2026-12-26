@@ -48,6 +48,16 @@ export const accessActionEnum = pgEnum('access_action', [
   'login_failed',
 ]);
 export const accessOutcomeEnum = pgEnum('access_outcome', ['allowed', 'blocked']);
+export const jobEventTypeEnum = pgEnum('job_event_type', [
+  'on_the_way',
+  'arrived',
+  'handover_started',
+  'handover_confirmed',
+  'checked_in',
+  'completed',
+]);
+export const handoverSlotEnum = pgEnum('handover_slot', ['front', 'rear', 'left', 'right', 'dashboard', 'keys']);
+export const fuelLevelEnum = pgEnum('fuel_level', ['empty', 'quarter', 'half', 'three_quarters', 'full']);
 
 export const users = pgTable('users', {
   id: id(),
@@ -232,6 +242,54 @@ export const jobCrew = pgTable(
 );
 
 /** Internal reporting tags. Never shown to clients or crew. */
+/** The trip timeline: what crew did and when. Append-only. */
+export const jobEvents = pgTable(
+  'job_events',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    jobId: uuid('job_id')
+      .notNull()
+      .references(() => jobs.id, { onDelete: 'cascade' }),
+    type: jobEventTypeEnum('type').notNull(),
+    at: ts('at').notNull().defaultNow(),
+    actorUserId: uuid('actor_user_id').references(() => users.id),
+    lat: doublePrecision('lat'),
+    lng: doublePrecision('lng'),
+  },
+  (t) => [index('job_events_job_idx').on(t.jobId)],
+);
+
+/** One photo per position at car handover. The file is in private storage; only its path is here. */
+export const handoverPhotos = pgTable(
+  'handover_photos',
+  {
+    jobId: uuid('job_id')
+      .notNull()
+      .references(() => jobs.id, { onDelete: 'cascade' }),
+    slot: handoverSlotEnum('slot').notNull(),
+    storagePath: text('storage_path').notNull(),
+    contentType: text('content_type').notNull(),
+    bytes: integer('bytes').notNull(),
+    takenAt: ts('taken_at').notNull(),
+    lat: doublePrecision('lat'),
+    lng: doublePrecision('lng'),
+    uploadedBy: uuid('uploaded_by').references(() => users.id),
+  },
+  (t) => [primaryKey({ columns: [t.jobId, t.slot] })],
+);
+
+/** What crew recorded at car handover. */
+export const handovers = pgTable('handovers', {
+  jobId: uuid('job_id')
+    .primaryKey()
+    .references(() => jobs.id, { onDelete: 'cascade' }),
+  odometerKm: integer('odometer_km'),
+  fuel: fuelLevelEnum('fuel'),
+  marks: text('marks'),
+  confirmedAt: ts('confirmed_at'),
+  confirmedBy: uuid('confirmed_by').references(() => users.id),
+});
+
 export const jobTags = pgTable(
   'job_tags',
   {

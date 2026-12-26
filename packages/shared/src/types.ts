@@ -19,6 +19,42 @@ export const SERVICES: readonly ServiceKey[] = ['private_driver', 'secure_escort
 export const BOOKING_MODES: readonly BookingModeKey[] = ['hourly', 'single_trip', 'repeat'];
 export const RIDERS: readonly RiderKey[] = ['me', 'someone_else', 'children'];
 
+/** What happened on a job, in order. Shown to the client as the trip timeline. */
+export type JobEventType =
+  | 'on_the_way'
+  | 'arrived'
+  | 'handover_started'
+  | 'handover_confirmed'
+  | 'checked_in'
+  | 'completed';
+
+/** The six car handover photos, in the order crew take them. */
+export type HandoverSlot = 'front' | 'rear' | 'left' | 'right' | 'dashboard' | 'keys';
+export const HANDOVER_SLOTS: readonly HandoverSlot[] = ['front', 'rear', 'left', 'right', 'dashboard', 'keys'];
+
+export type FuelLevel = 'empty' | 'quarter' | 'half' | 'three_quarters' | 'full';
+export const FUEL_LEVELS: readonly FuelLevel[] = ['empty', 'quarter', 'half', 'three_quarters', 'full'];
+
+/** What a crew member can do next on a job, from the job screen. */
+export type CrewAction = 'on_the_way' | 'arrived' | 'check_in' | 'complete';
+
+export interface JobEventView {
+  type: JobEventType;
+  at: string;
+  /** Who did it, e.g. "Hafiz R."; null for system events. */
+  by: string | null;
+}
+
+export interface HandoverView {
+  /** Photos taken so far. `path` is the API path; send the session token to load it. */
+  photos: { slot: HandoverSlot; takenAt: string; path: string }[];
+  odometerKm: number | null;
+  fuel: FuelLevel | null;
+  /** Existing marks on the car, written by crew at handover. */
+  marks: string | null;
+  confirmedAt: string | null;
+}
+
 /** The signed-in user, as returned by GET /api/v1/me. */
 export interface SessionUser {
   id: string;
@@ -86,6 +122,10 @@ export interface JobView {
   price?: number;
   /** Ops only: internal reporting tags. Never sent to clients or crew. */
   tags?: string[];
+  /** The trip so far, oldest first. */
+  events: JobEventView[];
+  /** Car handover, for jobs with the client's car; null when the job has no handover. */
+  handover: HandoverView | null;
 }
 
 export interface ApiErrorBody {

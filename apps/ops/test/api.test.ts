@@ -12,6 +12,10 @@ import { GET as getJob } from '@/app/api/v1/jobs/[id]/route';
 import { GET as getBookingOptions } from '@/app/api/v1/booking-options/route';
 import { DELETE as unassignRoute, POST as assignRoute } from '@/app/api/v1/jobs/[id]/assign/route';
 import { GET as getMatches } from '@/app/api/v1/jobs/[id]/matches/route';
+import { POST as progressRoute } from '@/app/api/v1/jobs/[id]/progress/route';
+import { POST as handoverRoute } from '@/app/api/v1/jobs/[id]/handover/route';
+import { GET as getPhoto, PUT as putPhoto } from '@/app/api/v1/jobs/[id]/photos/[slot]/route';
+import { POST as dutyRoute } from '@/app/api/v1/me/duty/route';
 import { GET as listBookings, POST as postBooking } from '@/app/api/v1/bookings/route';
 import { getDbHandle } from '@/server/db';
 import type { JobView } from '@perisai/shared';
@@ -576,5 +580,139 @@ describe('assigning crew', () => {
     expect(after.booking.status).toBe('confirmed');
     const seats = await db().select().from(schema.jobCrew).where(and(eq(schema.jobCrew.jobId, after.job.id)));
     expect(seats).toHaveLength(2);
+  });
+});
+
+describe('crew app: job flow, car handover and photos', () => {
+  const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0xff, 0xd9]);
+  const progress = async (token: string, code: string, action: string) => {
+    const res = await progressRoute(req(`/api/v1/jobs/${code}/progress`, { method: 'POST', token, body: JSON.stringify({ action }) }), {
+      params: Promise.resolve({ id: code }),
+    });
+    return { status: res.status, body: (await res.json()) as { job: JobView; error?: { code: string } } };
+  };
+  const upload = async (token: string, code: string, slot: string, bytes: Uint8Array = JPEG) => {
+    const form = new FormData();
+    form.set('photo', new Blob([bytes], { type: 'image/jpeg' }), `${slot}.jpg`);
+    form.set('lat', '3.1517');
+    form.set('lng', '101.662');
+    const res = await putPhoto(req(`/api/v1/jobs/${code}/photos/${slot}`, { method: 'PUT', token, body: form }), {
+      params: Promise.resolve({ id: code, slot }),
+    });
+    return { status: res.status, body: (await res.json()) as { error?: { code: string } } };
+  };
+  const photo = async (token: string, code: string, slot: string) =>
+    getPhoto(req(`/api/v1/jobs/${code}/photos/${slot}`, { token }), { params: Promise.resolve({ id: code, slot }) });
+  const confirm = async (token: string, code: string) => {
+    const res = await handoverRoute(
+      req(`/api/v1/jobs/${code}/handover`, { method: 'POST', token, body: JSON.stringify({ odometerKm: 41_250, fuel: 'half', marks: 'Dent on the left door' }) }),
+      { params: Promise.resolve({ id: code }) },
+    );
+    return { status: res.status, body: (await res.json()) as { job: JobView; error?: { code: string } } };
+  };
+
+  it("gives J-0509 its timeline and handover photos, to the client and the assigned crew", async () => {
+    const asSofia = await openJob(tokens.sofia, 'J-0509');
+    expect(asSofia.body.job.events.map((e) => e.type)).toEqual(['on_the_way', 'arrived', 'handover_started', 'handover_confirmed', 'checked_in']);
+    expect(asSofia.body.job.handover).toMatchObject({ odometerKm: 31_870, fuel: 'full' });
+    expect(asSofia.body.job.handover!.photos).toHaveLength(6);
+    // Seeded jobs point at the public sample drawings; real photos are streamed from private storage.
+    for (const token of [tokens.sofia, tokens.hafiz, tokens.aisyah]) {
+      const res = await photo(token, 'J-0509', 'rear');
+      expect(res.status).toBe(302);
+      expect(res.headers.get('location')).toBe('http://localhost/sample-photos/rear.jpg');
+    }
+  });
+
+  it('refuses handover photos to anyone else, and logs it', async () => {
+    expect((await photo(tokens.daniel, 'J-0509', 'front')).status).toBe(403);
+    expect(await lastLog()).toMatchObject({ action: 'blocked', entityId: 'J-0509' });
+    expect((await photo(tokens.lim, 'J-0509', 'front')).status).toBe(403);
+  });
+
+  it('lets only the assigned crew member move a job on', async () => {
+    const res = await progress(tokens.daniel, 'J-0509', 'complete');
+    expect(res.status).toBe(403);
+    expect(await lastLog()).toMatchObject({ action: 'blocked', outcome: 'blocked', entityId: 'J-0509' });
+    expect((await progress(tokens.sofia, 'J-0509', 'complete')).status).toBe(403);
+  });
+
+  it('keeps "on my way" closed until two hours before the start', async () => {
+    const res = await progress(tokens.faizal, 'J-0520', 'on_the_way');
+    expect(res.status).toBe(409);
+    expect(res.body.error?.code).toBe('too_early');
+  });
+
+  it('walks a job from on the way through the handover to done', async () => {
+    // Sofia books for later today; ops assigns Hafiz.
+    const booked = await postBooking(
+      req('/api/v1/bookings', {
+        method: 'POST',
+        token: tokens.sofia,
+        body: JSON.stringify({
+          requestId: randomUUID(),
+          service: 'private_driver',
+          rider: 'me',
+          schedule: { kind: 'hourly', date: klDateString(DEMO_NOW), start: '16:00', end: '19:00' },
+          route: { pickup: { address: '18 Jalan Batai', area: 'damansara-heights' } },
+        }),
+      }),
+    );
+    const code = ((await booked.json()) as { booking: BookingSummary }).booking.next!.code;
+    const assigned = await assignRoute(
+      req(`/api/v1/jobs/${code}/assign`, { method: 'POST', token: tokens.aisyah, body: JSON.stringify({ crewId: stableId('hafiz') }) }),
+      { params: Promise.resolve({ id: code }) },
+    );
+    expect(assigned.status).toBe(200);
+
+    expect((await upload(tokens.hafiz, code, 'front')).status).toBe(409); // not on the way yet
+    const onTheWay = await progress(tokens.hafiz, code, 'on_the_way');
+    expect(onTheWay.status).toBe(200);
+    expect(onTheWay.body.job.status).toBe('en_route');
+    expect((await progress(tokens.hafiz, code, 'arrived')).body.job.events.map((e) => e.type)).toEqual(['on_the_way', 'arrived']);
+
+    expect((await upload(tokens.hafiz, code, 'front', new Uint8Array([1, 2, 3, 4]))).status).toBe(415);
+    for (const slot of ['front', 'rear', 'left', 'right', 'dashboard']) expect((await upload(tokens.hafiz, code, slot)).status).toBe(200);
+    const early = await confirm(tokens.hafiz, code);
+    expect(early.status).toBe(409);
+    expect(early.body.error?.code).toBe('photos_missing');
+    expect((await progress(tokens.hafiz, code, 'check_in')).body.error?.code).toBe('handover_first');
+
+    expect((await upload(tokens.hafiz, code, 'keys')).status).toBe(200);
+    expect((await upload(tokens.hafiz, code, 'front')).status).toBe(200); // a retake replaces the photo
+    const done = await confirm(tokens.hafiz, code);
+    expect(done.status).toBe(200);
+    expect(done.body.job.status).toBe('in_progress');
+    expect(done.body.job.handover).toMatchObject({ odometerKm: 41_250, fuel: 'half', marks: 'Dent on the left door' });
+    expect(done.body.job.handover!.photos).toHaveLength(6);
+
+    expect((await progress(tokens.hafiz, code, 'check_in')).status).toBe(200);
+    const complete = await progress(tokens.hafiz, code, 'complete');
+    expect(complete.body.job.status).toBe('completed');
+
+    const asSofia = await openJob(tokens.sofia, code);
+    expect(asSofia.body.job.events.map((e) => e.type)).toEqual([
+      'on_the_way',
+      'arrived',
+      'handover_started',
+      'handover_confirmed',
+      'checked_in',
+      'completed',
+    ]);
+    const photoRes = await photo(tokens.sofia, code, 'front');
+    expect(photoRes.status).toBe(200);
+    expect(new Uint8Array(await photoRes.arrayBuffer())).toEqual(JPEG);
+  });
+
+  it('lets crew go off and on duty, which ends and starts a shift', async () => {
+    const duty = async (token: string, onDuty: boolean) =>
+      dutyRoute(req('/api/v1/me/duty', { method: 'POST', token, body: JSON.stringify({ onDuty }) }));
+    const off = await duty(tokens.rahman, false);
+    expect(((await off.json()) as { user: { onDuty: boolean } }).user.onDuty).toBe(false);
+    const [profile] = await db().select().from(schema.crewProfiles).where(eq(schema.crewProfiles.userId, stableId('rahman')));
+    expect(profile!.lastShiftEnd?.getTime()).toBe(DEMO_NOW.getTime());
+    const on = await duty(tokens.rahman, true);
+    expect(((await on.json()) as { user: { onDuty: boolean } }).user.onDuty).toBe(true);
+    expect((await duty(tokens.sofia, true)).status).toBe(403);
   });
 });

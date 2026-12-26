@@ -14,7 +14,13 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    env: { DATABASE_URL: 'pglite://memory', DEMO_PASSWORD: 'test-password-1', AUTH_SECRET: 'test-secret' },
+    env: {
+      DATABASE_URL: 'pglite://memory',
+      DEMO_PASSWORD: 'test-password-1',
+      AUTH_SECRET: 'test-secret',
+      PHOTO_STORE: 'memory',
+      BLOB_READ_WRITE_TOKEN: '',
+    },
     testTimeout: 30_000,
     hookTimeout: 60_000,
   },

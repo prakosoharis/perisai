@@ -37,6 +37,7 @@ function Routes() {
         <Stack.Screen name="route" />
         <Stack.Screen name="requested" options={{ gestureEnabled: false }} />
         <Stack.Screen name="bookings" />
+        <Stack.Screen name="job/[code]" />
         <Stack.Screen name="account" />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>

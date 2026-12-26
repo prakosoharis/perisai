@@ -15,6 +15,7 @@
     "@perisai/db": "workspace:*",
     "@perisai/rules": "workspace:*",
     "@perisai/shared": "workspace:*",
+    "@vercel/blob": "^3.0.1",
     "drizzle-orm": "^0.45.4",
     "next": "16.5.3",
     "react": "19.3.0",

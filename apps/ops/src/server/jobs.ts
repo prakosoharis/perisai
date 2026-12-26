@@ -3,6 +3,7 @@ import { schema, type Db } from '@perisai/db';
 import {
   canReadJob,
   exposesAddress,
+  needsHandover,
   redactJobForViewer,
   type JobRecord,
   type RedactOptions,
@@ -12,7 +13,7 @@ import { initials, klAt, type JobView } from '@perisai/shared';
 import { and, asc, eq, gte, inArray, or, type SQL } from 'drizzle-orm';
 import { logAccess } from './access-log';
 
-const { jobs, bookings, users, jobStops, jobCrew, jobTags, crewProfiles } = schema;
+const { jobs, bookings, users, jobStops, jobCrew, jobTags, crewProfiles, jobEvents, handoverPhotos, handovers } = schema;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Loads full job records. Only server code sees these; always redact before responding. */
@@ -27,7 +28,7 @@ export async function loadJobRecords(db: Db, where?: SQL): Promise<JobRecord[]> 
   if (rows.length === 0) return [];
 
   const ids = rows.map((r) => r.job.id);
-  const [stops, crew, tags] = await Promise.all([
+  const [stops, crew, tags, events, photos, handoverRows] = await Promise.all([
     db.select().from(jobStops).where(inArray(jobStops.jobId, ids)).orderBy(asc(jobStops.seq)),
     db
       .select({
@@ -43,6 +44,17 @@ export async function loadJobRecords(db: Db, where?: SQL): Promise<JobRecord[]> 
       .where(inArray(jobCrew.jobId, ids))
       .orderBy(asc(jobCrew.assignedAt), asc(users.displayName)),
     db.select().from(jobTags).where(inArray(jobTags.jobId, ids)),
+    db
+      .select({ jobId: jobEvents.jobId, type: jobEvents.type, at: jobEvents.at, by: users.displayName })
+      .from(jobEvents)
+      .leftJoin(users, eq(users.id, jobEvents.actorUserId))
+      .where(inArray(jobEvents.jobId, ids))
+      .orderBy(asc(jobEvents.at), asc(jobEvents.id)),
+    db
+      .select({ jobId: handoverPhotos.jobId, slot: handoverPhotos.slot, takenAt: handoverPhotos.takenAt })
+      .from(handoverPhotos)
+      .where(inArray(handoverPhotos.jobId, ids)),
+    db.select().from(handovers).where(inArray(handovers.jobId, ids)),
   ]);
 
   return rows.map(({ job, booking, client }) => ({
@@ -80,6 +92,16 @@ export async function loadJobRecords(db: Db, where?: SQL): Promise<JobRecord[]> 
         roleTitle: c.roleTitle,
         pay: c.pay,
       })),
+    events: events.filter((e) => e.jobId === job.id).map(({ type, at, by }) => ({ type, at, by })),
+    handover: needsHandover({ service: booking.service, vehicle: job.vehicle })
+      ? {
+          photos: photos.filter((p) => p.jobId === job.id).map(({ slot, takenAt }) => ({ slot, takenAt })),
+          odometerKm: handoverRows.find((h) => h.jobId === job.id)?.odometerKm ?? null,
+          fuel: handoverRows.find((h) => h.jobId === job.id)?.fuel ?? null,
+          marks: handoverRows.find((h) => h.jobId === job.id)?.marks ?? null,
+          confirmedAt: handoverRows.find((h) => h.jobId === job.id)?.confirmedAt ?? null,
+        }
+      : null,
   }));
 }
 

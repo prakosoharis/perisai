@@ -77,6 +77,8 @@ export interface SeedJob {
   recurrence?: { weekdays: number[]; slots: { start: string; end: string }[] };
   crewNeeded?: number;
   languagesNeeded?: string[];
+  /** What crew recorded at car handover, when the job has started. */
+  handover?: { odometerKm: number; fuel: 'empty' | 'quarter' | 'half' | 'three_quarters' | 'full'; marks?: string };
 }
 
 export const opsUsers: SeedUser[] = [
@@ -531,6 +533,11 @@ export const jobs: SeedJob[] = [
     vehicle: "Client's Alphard",
     note: 'Errands and a family lunch',
     tags: ['family', 'shopping'],
+    handover: {
+      odometerKm: 31_870,
+      fuel: 'full',
+      marks: 'Small scratch on the rear left bumper, circled on the rear photo. Client is asked to confirm.',
+    },
   },
   {
     code: 'J-0512',

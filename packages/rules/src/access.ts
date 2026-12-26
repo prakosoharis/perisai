@@ -124,6 +124,21 @@ export function redactJobForViewer(
       initials,
       roleTitle,
     })),
+    events: job.events.map((e) => ({ type: e.type, at: e.at.toISOString(), by: e.by })),
+    handover: job.handover
+      ? {
+          photos: job.handover.photos.map((p) => ({
+            slot: p.slot,
+            takenAt: p.takenAt.toISOString(),
+            // Served by the API after an access check; `v` changes when a photo is retaken.
+            path: `/api/v1/jobs/${job.code}/photos/${p.slot}?v=${p.takenAt.getTime()}`,
+          })),
+          odometerKm: job.handover.odometerKm,
+          fuel: job.handover.fuel,
+          marks: job.handover.marks,
+          confirmedAt: job.handover.confirmedAt?.toISOString() ?? null,
+        }
+      : null,
   };
 
   if (isCrew) view.crewPay = job.crew.find((c) => c.id === viewer.userId)?.pay ?? 0;

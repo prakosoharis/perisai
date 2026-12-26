@@ -10,6 +10,10 @@ interface AuthState {
   api: ApiClient;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Replaces the signed-in user after a change (e.g. going on duty). */
+  setUser: (user: SessionUser) => void;
+  /** Headers for loading protected files, such as handover photos, with <Image>. */
+  authHeaders: () => Record<string, string>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -77,7 +81,15 @@ export function AuthProvider({ app, apiUrl, children }: { app: App; apiUrl: stri
     setStatus('signedOut');
   }, [api, storageKey]);
 
-  const value = useMemo(() => ({ status, user, api, signIn, signOut }), [status, user, api, signIn, signOut]);
+  const authHeaders = useCallback(
+    (): Record<string, string> => (tokenRef.current ? { Authorization: `Bearer ${tokenRef.current}` } : {}),
+    [],
+  );
+
+  const value = useMemo(
+    () => ({ status, user, api, signIn, signOut, setUser, authHeaders }),
+    [status, user, api, signIn, signOut, authHeaders],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

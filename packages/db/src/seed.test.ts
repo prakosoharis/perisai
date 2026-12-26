@@ -95,6 +95,17 @@ describe('demo seed', () => {
     expect(await next()).toBe(521);
   });
 
+  it('starts J-0509 with its timeline and a complete car handover', async () => {
+    const [job] = await handle.db.select().from(s.jobs).where(eq(s.jobs.code, 'J-0509'));
+    const events = await handle.db.select().from(s.jobEvents).where(eq(s.jobEvents.jobId, job!.id));
+    expect(events.map((e) => e.type)).toEqual(['on_the_way', 'arrived', 'handover_started', 'handover_confirmed', 'checked_in']);
+    const photos = await handle.db.select().from(s.handoverPhotos).where(eq(s.handoverPhotos.jobId, job!.id));
+    expect(photos).toHaveLength(6);
+    expect(photos.every((p) => p.storagePath.startsWith('sample/'))).toBe(true);
+    const [handover] = await handle.db.select().from(s.handovers).where(eq(s.handovers.jobId, job!.id));
+    expect(handover).toMatchObject({ odometerKm: 31_870, fuel: 'full' });
+  });
+
   it('refuses to seed without a proper password', async () => {
     await expect(seedDemo(handle.db, { now, password: '' })).rejects.toThrow(/DEMO_PASSWORD/);
   });

@@ -1,6 +1,9 @@
 import type {
   BookingModeKey,
   CrewOnJob,
+  FuelLevel,
+  HandoverSlot,
+  JobEventType,
   JobStatus,
   RiderKey,
   Role,
@@ -52,4 +55,13 @@ export interface JobRecord {
   price: number;
   tags: string[];
   crew: (CrewOnJob & { pay: number })[];
+  events: { type: JobEventType; at: Date; by: string | null }[];
+  /** Null when the job has no car handover. */
+  handover: {
+    photos: { slot: HandoverSlot; takenAt: Date }[];
+    odometerKm: number | null;
+    fuel: FuelLevel | null;
+    marks: string | null;
+    confirmedAt: Date | null;
+  } | null;
 }

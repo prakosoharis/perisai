@@ -1,4 +1,5 @@
 import type { BookingRequestInput, LoginRequest } from './schemas';
+import type { CrewAction, FuelLevel, HandoverSlot } from './types';
 import type { ApiErrorBody, BookingIssueBody, BookingOptions, BookingSummary, JobView, SessionUser } from './types';
 
 export class ApiError extends Error {
@@ -26,7 +27,8 @@ export function createApiClient({ baseUrl, getToken, fetchImpl = fetch }: ApiCli
     const token = getToken ? await getToken() : null;
     const headers = new Headers(init.headers);
     headers.set('Accept', 'application/json');
-    if (init.body) headers.set('Content-Type', 'application/json');
+    // FormData sets its own multipart Content-Type with the boundary.
+    if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json');
     if (token) headers.set('Authorization', `Bearer ${token}`);
 
     const res = await fetchImpl(`${baseUrl.replace(/\/$/, '')}/api/v1${path}`, { ...init, headers });
@@ -54,6 +56,39 @@ export function createApiClient({ baseUrl, getToken, fetchImpl = fetch }: ApiCli
     bookings: () => request<{ bookings: BookingSummary[] }>('/bookings'),
     createBooking: (input: BookingRequestInput) =>
       request<{ booking: BookingSummary }>('/bookings', { method: 'POST', body: JSON.stringify(input) }),
+    crewAction: (code: string, action: CrewAction, coords?: { lat: number; lng: number }) =>
+      request<{ job: JobView }>(`/jobs/${encodeURIComponent(code)}/progress`, {
+        method: 'POST',
+        body: JSON.stringify({ action, ...coords }),
+      }),
+    /**
+     * Uploads one handover photo. In React Native `file` is `{ uri, name, type }`;
+     * in a browser or Node it is a Blob.
+     */
+    uploadHandoverPhoto: (
+      code: string,
+      slot: HandoverSlot,
+      file: Blob | { uri: string; name: string; type: string },
+      meta: { takenAt: string; lat?: number; lng?: number },
+    ) => {
+      const form = new FormData();
+      form.append('photo', file as Blob);
+      form.append('takenAt', meta.takenAt);
+      if (meta.lat !== undefined && meta.lng !== undefined) {
+        form.append('lat', String(meta.lat));
+        form.append('lng', String(meta.lng));
+      }
+      return request<{ ok: true }>(`/jobs/${encodeURIComponent(code)}/photos/${slot}`, { method: 'PUT', body: form });
+    },
+    confirmHandover: (code: string, input: { odometerKm: number; fuel: FuelLevel; marks?: string }) =>
+      request<{ job: JobView }>(`/jobs/${encodeURIComponent(code)}/handover`, {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+    setDuty: (onDuty: boolean) =>
+      request<{ user: SessionUser }>('/me/duty', { method: 'POST', body: JSON.stringify({ onDuty }) }),
+    /** Absolute URL for an API path such as a handover photo's `path`. */
+    url: (path: string) => `${baseUrl.replace(/\/$/, '')}${path}`,
   };
 }
 
