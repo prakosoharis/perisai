@@ -107,6 +107,20 @@ The EAS projects are `@kangkoreng/perisai` and `@kangkoreng/perisai-crew` on exp
 - **Run:** install the builds from the links EAS prints, start Metro with `pnpm dev:client` or `pnpm dev:crew` on the same Wi‑Fi, and open the app.
 - **API URL:** builds get `EXPO_PUBLIC_API_URL` from `eas.json` (the live Vercel URL). When Metro on your Mac serves the app, the value in `.env` wins: a LAN address such as `http://192.168.1.10:3000` for the local API, or the Vercel URL to use the live API.
 
+Two kinds of build:
+
+- **preview** (for the demo and testers): the JavaScript is inside the app and it talks to the live API, so it runs on any phone on any network, with no Mac or Metro. Android gets an APK that installs from the EAS link on any device; an iPhone must be registered first (or use TestFlight).
+  ```bash
+  npx eas-cli build --profile preview --platform android   # in apps/client and in apps/crew
+  ```
+- **development** (for building features): a dev client that loads the code from Metro on your Mac, so changes show up at once. Phone and Mac on the same Wi‑Fi.
+
+Code changes reach installed preview builds without a new build, through EAS Update (as long as no native module or native setting changed):
+
+```bash
+npx eas-cli update --channel preview --message "what changed"   # in each app folder
+```
+
 Settings that are baked into the native build, so changing them later means a new build:
 
 - `GOOGLE_MAPS_ANDROID_API_KEY`: Android maps (used from milestone 5)
