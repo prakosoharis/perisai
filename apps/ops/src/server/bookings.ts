@@ -24,7 +24,7 @@ import {
   type PlaceInput,
   type ServiceKey,
 } from '@perisai/shared';
-import { and, asc, desc, eq, gte, inArray, ne, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, ne, sql, type SQL } from 'drizzle-orm';
 
 const { bookings, jobs, jobStops, jobCrew, users, clientPlaces, settings } = schema;
 
@@ -335,50 +335,6 @@ async function bookingSummaries(
           }
         : null,
       createdAt: b.createdAt.toISOString(),
-    };
-  });
-}
-
-/** For the dashboard: bookings waiting for crew, newest first, with the client's display name. */
-export async function listRequestedBookings(db: Db, now = new Date()) {
-  const rows = await db
-    .select({ booking: bookings, client: users.displayName })
-    .from(bookings)
-    .innerJoin(users, eq(users.id, bookings.clientUserId))
-    .where(and(eq(bookings.status, 'requested'), gte(bookings.endsAt, now)))
-    .orderBy(desc(bookings.createdAt))
-    .limit(20);
-  if (rows.length === 0) return [];
-  const firstJobs = await db
-    .select({
-      bookingId: jobs.bookingId,
-      code: jobs.code,
-      pickupArea: jobs.pickupArea,
-      startsAt: jobs.startsAt,
-    })
-    .from(jobs)
-    .where(
-      inArray(
-        jobs.bookingId,
-        rows.map((r) => r.booking.id),
-      ),
-    )
-    .orderBy(asc(jobs.startsAt));
-  return rows.map(({ booking, client }) => {
-    const own = firstJobs.filter((j) => j.bookingId === booking.id);
-    return {
-      id: booking.id,
-      firstCode: own[0]?.code ?? '',
-      jobCount: own.length,
-      client: booking.clientAlias ?? client,
-      service: booking.service,
-      mode: booking.mode,
-      rider: booking.rider,
-      startsAt: booking.startsAt,
-      endsAt: booking.endsAt,
-      pickupArea: own[0]?.pickupArea ?? '',
-      estimate: booking.estimate,
-      createdAt: booking.createdAt,
     };
   });
 }

@@ -1,7 +1,7 @@
-import { schema, seedDemo, demoEmail } from '@perisai/db';
+import { schema, seedDemo, demoEmail, stableId } from '@perisai/db';
 import { runMigrations } from '@perisai/db/migrate';
 import { addDays, klAt, klDateString, type BookingOptions, type BookingSummary } from '@perisai/shared';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as health } from '@/app/api/v1/health/route';
 import { POST as loginRoute } from '@/app/api/v1/auth/login/route';
@@ -10,6 +10,8 @@ import { GET as me } from '@/app/api/v1/me/route';
 import { GET as listJobs } from '@/app/api/v1/jobs/route';
 import { GET as getJob } from '@/app/api/v1/jobs/[id]/route';
 import { GET as getBookingOptions } from '@/app/api/v1/booking-options/route';
+import { DELETE as unassignRoute, POST as assignRoute } from '@/app/api/v1/jobs/[id]/assign/route';
+import { GET as getMatches } from '@/app/api/v1/jobs/[id]/matches/route';
 import { GET as listBookings, POST as postBooking } from '@/app/api/v1/bookings/route';
 import { getDbHandle } from '@/server/db';
 import type { JobView } from '@perisai/shared';
@@ -446,5 +448,133 @@ describe('booking', () => {
     const [job] = await jobsOf(res.body.booking.id);
     expect(job!.crewNeeded).toBe(2);
     expect(res.body.booking.estimate).toBe(5 * 16_000);
+  });
+});
+
+describe('assigning crew', () => {
+  type Matches = { matches: { id: string; displayName: string; score: number }[]; excluded: { crewId: string; reason: string }[]; checked: number };
+  const matchesFor = async (code: string, token = tokens.aisyah) => {
+    const res = await getMatches(req(`/api/v1/jobs/${code}/matches`, { token }), { params: Promise.resolve({ id: code }) });
+    return { status: res.status, body: (await res.json()) as Matches };
+  };
+  const change = async (route: typeof assignRoute, code: string, crewId: string, token = tokens.aisyah) => {
+    const res = await route(req(`/api/v1/jobs/${code}/assign`, { method: 'POST', token, body: JSON.stringify({ crewId }) }), {
+      params: Promise.resolve({ id: code }),
+    });
+    return { status: res.status, body: (await res.json()) as { assigned: string[]; skipped: string[]; error?: { code: string } } };
+  };
+  const jobByCode = async (code: string) => {
+    const [row] = await db().select({ job: schema.jobs, booking: schema.bookings }).from(schema.jobs)
+      .innerJoin(schema.bookings, eq(schema.bookings.id, schema.jobs.bookingId)).where(eq(schema.jobs.code, code));
+    return row!;
+  };
+  const crewOn = (jobId: string) => db().select().from(schema.jobCrew).where(eq(schema.jobCrew.jobId, jobId));
+  const tomorrow = () => addDays(klDateString(DEMO_NOW), 1);
+  const book = async (body: Record<string, unknown>) => {
+    const res = await postBooking(req('/api/v1/bookings', { method: 'POST', token: tokens.sofia, body: JSON.stringify({ requestId: randomUUID(), ...body }) }));
+    return ((await res.json()) as { booking: BookingSummary }).booking;
+  };
+
+  it('ranks crew for J-0516: Mandarin speakers first, the rest left out with a reason', async () => {
+    const { status, body } = await matchesFor('J-0516');
+    expect(status).toBe(200);
+    expect(body.matches.length).toBeGreaterThanOrEqual(3);
+    const top3 = body.matches.slice(0, 3).map((m) => m.displayName);
+    expect(top3).toEqual(expect.arrayContaining(['Daniel T.', 'Siti N.']));
+    expect(body.matches[0]!.score).toBeGreaterThan(body.matches[2]!.score);
+    expect(body.excluded.some((e) => e.reason === 'off_duty')).toBe(true);
+    expect((await matchesFor('J-0516', tokens.hafiz)).status).toBe(403);
+  });
+
+  it('lets ops assign: the job is scheduled, the booking confirmed and the crew member paid by the hour', async () => {
+    const res = await change(assignRoute, 'J-0516', stableId('daniel'));
+    expect(res.status).toBe(200);
+    expect(res.body.assigned).toEqual(['J-0516']);
+    const { job, booking } = await jobByCode('J-0516');
+    expect(job.status).toBe('scheduled');
+    expect(booking.status).toBe('confirmed');
+    const [seat] = await crewOn(job.id);
+    expect(seat).toMatchObject({ crewUserId: stableId('daniel'), pay: Math.round(1.5 * 3500), assignedBy: stableId('aisyah') });
+  });
+
+  it('shows the job in the crew app of the person assigned', async () => {
+    const list = (await (await listJobs(req('/api/v1/jobs', { token: tokens.daniel }))).json()) as { jobs: JobView[] };
+    expect(list.jobs.map((j) => j.code)).toContain('J-0516');
+  });
+
+  it('refuses a second person once the job has its crew', async () => {
+    const res = await change(assignRoute, 'J-0516', stableId('siti'));
+    expect(res.status).toBe(409);
+    expect(res.body.error?.code).toBe('full');
+  });
+
+  it('undoes an assignment until the job starts', async () => {
+    const res = await change(unassignRoute, 'J-0516', stableId('daniel'));
+    expect(res.status).toBe(200);
+    const { job, booking } = await jobByCode('J-0516');
+    expect(job.status).toBe('needs_crew');
+    expect(booking.status).toBe('requested');
+    expect(await crewOn(job.id)).toHaveLength(0);
+  });
+
+  it('refuses crew who may not take the job', async () => {
+    const [offDuty] = await db().select().from(schema.crewProfiles).where(eq(schema.crewProfiles.onDuty, false)).limit(1);
+    const res = await change(assignRoute, 'J-0516', offDuty!.userId);
+    expect(res.status).toBe(422);
+    expect(res.body.error?.code).toBe('off_duty');
+  });
+
+  it('lets only ops change crew, and logs the attempt', async () => {
+    expect((await change(assignRoute, 'J-0516', stableId('daniel'), tokens.daniel)).status).toBe(403);
+    expect(await lastLog()).toMatchObject({ action: 'blocked', outcome: 'blocked', entityId: 'J-0516' });
+    expect((await change(assignRoute, 'J-0516', stableId('daniel'), tokens.sofia)).status).toBe(403);
+  });
+
+  it('keeps a job that has started with its crew', async () => {
+    const res = await change(unassignRoute, 'J-0509', stableId('hafiz'));
+    expect(res.status).toBe(409);
+  });
+
+  it('puts the same person on the whole repeat plan for children', async () => {
+    const from = tomorrow();
+    const booking = await book({
+      service: 'private_driver',
+      rider: 'children',
+      children: [{ name: 'Aina', school: 'Kiara Hills International School' }],
+      schedule: { kind: 'repeat', from, to: addDays(from, 6), weekdays: [1, 2, 3, 4, 5, 6, 7], slots: [{ start: '07:00', end: '07:45' }] },
+      route: { pickup: { address: 'Home', area: 'damansara-heights' }, stops: [], dropoff: { address: 'School', area: 'mont-kiara' } },
+    });
+    const code = booking.next!.code;
+    const { body } = await matchesFor(code);
+    expect(body.excluded.some((e) => e.reason === 'not_cleared_for_children')).toBe(true);
+    const pick = body.matches[0]!;
+    const res = await change(assignRoute, code, pick.id);
+    expect(res.status).toBe(200);
+    expect(res.body.assigned.length + res.body.skipped.length).toBe(7);
+    const rows = await db().select().from(schema.jobs).where(eq(schema.jobs.bookingId, booking.id));
+    const seats = await db().select().from(schema.jobCrew).where(eq(schema.jobCrew.crewUserId, pick.id));
+    expect(rows.filter((r) => r.status === 'scheduled')).toHaveLength(res.body.assigned.length);
+    expect(seats.filter((s) => rows.some((r) => r.id === s.jobId))).toHaveLength(res.body.assigned.length);
+  });
+
+  it('needs two crew on a secure escort before it is scheduled', async () => {
+    const booking = await book({
+      service: 'secure_escort',
+      rider: 'me',
+      schedule: { kind: 'hourly', date: addDays(klDateString(DEMO_NOW), 2), start: '09:00', end: '13:00' },
+      route: { pickup: { address: 'Showroom', area: 'bukit-bintang' } },
+    });
+    const code = booking.next!.code;
+    const first = (await matchesFor(code)).body.matches[0]!;
+    await change(assignRoute, code, first.id);
+    expect((await jobByCode(code)).job.status).toBe('needs_crew');
+    const next = (await matchesFor(code)).body;
+    expect(next.matches.some((m) => m.id === first.id)).toBe(false);
+    await change(assignRoute, code, next.matches[0]!.id);
+    const after = await jobByCode(code);
+    expect(after.job.status).toBe('scheduled');
+    expect(after.booking.status).toBe('confirmed');
+    const seats = await db().select().from(schema.jobCrew).where(and(eq(schema.jobCrew.jobId, after.job.id)));
+    expect(seats).toHaveLength(2);
   });
 });

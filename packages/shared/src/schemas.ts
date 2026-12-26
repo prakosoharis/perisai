@@ -80,3 +80,6 @@ export type Schedule = z.infer<typeof scheduleSchema>;
 export type BookingRequest = z.infer<typeof bookingRequestSchema>;
 /** What the app sends (defaults not yet applied). */
 export type BookingRequestInput = z.input<typeof bookingRequestSchema>;
+
+/** Ops puts a crew member on a job, or takes them off. */
+export const assignRequestSchema = z.object({ crewId: z.string().uuid() });

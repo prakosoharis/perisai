@@ -129,7 +129,8 @@ export async function seedDemo(db: Db, { now = new Date(), password }: SeedOptio
           startsAt,
           endsAt,
           estimate: j.price,
-          status: 'confirmed',
+          // Confirmed once every job has its crew.
+          status: j.status === 'needs_crew' ? 'requested' : 'confirmed',
           createdAt: new Date(startsAt.getTime() - 3 * 24 * HOUR),
         })
         .returning({ id: s.bookings.id });

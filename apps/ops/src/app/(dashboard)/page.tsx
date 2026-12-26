@@ -1,9 +1,13 @@
-import { formatDay, formatMoney, formatRange, formatTime, klAt, t, type JobView } from '@perisai/shared';
+import { formatDay, formatMoney, formatTime, klAt, t, type JobView } from '@perisai/shared';
+import Link from 'next/link';
 import { AutoRefresh } from '@/components/AutoRefresh';
+import { DataProtection } from '@/components/DataProtection';
+import { NeedsCrewPanel } from '@/components/NeedsCrewPanel';
 import { StatusChip } from '@/components/StatusChip';
-import { listRequestedBookings } from '@/server/bookings';
-import { getDb } from '@/server/db';
+import { assignPanel, needsCrewQueue } from '@/server/assign';
+import { LIVE, protectionFacts, recentAccessLog, todayKpis } from '@/server/dashboard';
 import { requireOps } from '@/server/dashboard-session';
+import { getDb } from '@/server/db';
 import { listJobsForViewer } from '@/server/jobs';
 
 export const dynamic = 'force-dynamic';
@@ -20,22 +24,35 @@ function modeLine(job: JobView): string {
   return `${job.code}, ${job.mode === 'repeat' ? `${mode}, weekdays` : mode}`;
 }
 
-function minutesAgo(date: Date, now: Date): string {
-  const m = Math.max(0, Math.round((now.getTime() - date.getTime()) / 60_000));
-  if (m < 1) return 'just now';
-  if (m < 60) return `${m} min ago`;
-  return `${formatDay(date)}, ${formatTime(date)}`;
-}
+const FILTERS = [
+  { key: 'all', label: 'All', test: () => true },
+  { key: 'live', label: 'Live', test: (j: JobView) => LIVE.includes(j.status) },
+  { key: 'needs', label: 'Needs crew', test: (j: JobView) => j.status === 'needs_crew' },
+  { key: 'upcoming', label: 'Upcoming', test: (j: JobView, now: Date) => j.status === 'scheduled' && new Date(j.startsAt) > now },
+] as const;
 
-export default async function TodayPage() {
+type Search = { assign?: string; filter?: string; result?: string };
+
+export default async function TodayPage({ searchParams }: { searchParams: Promise<Search> }) {
   const viewer = await requireOps();
+  const params = await searchParams;
   const now = new Date();
   const db = getDb();
-  const [allJobs, requests] = await Promise.all([listJobsForViewer(db, viewer, now), listRequestedBookings(db, now)]);
-  // Today and tomorrow only; a repeat plan's later trips stay in New requests until the Bookings view (milestone 3).
+  const today = formatDay(now);
+
+  const [allJobs, queue, log] = await Promise.all([listJobsForViewer(db, viewer, now), needsCrewQueue(db, now), recentAccessLog(db)]);
+  // Today and tomorrow; later trips of a repeat plan show in the Needs crew queue.
   const until = klAt(now, 2, '00:00').getTime();
   const jobs = allJobs.filter((j) => new Date(j.startsAt).getTime() < until);
-  const today = formatDay(now);
+  const todayJobs = jobs.filter((j) => formatDay(j.startsAt) === today);
+  const selected = params.assign && /^J-\d{4,}$/.test(params.assign) ? params.assign : queue[0]?.code;
+  const [kpis, panel] = await Promise.all([todayKpis(db, todayJobs), selected ? assignPanel(db, selected, now) : null]);
+  const facts = protectionFacts(todayJobs);
+
+  const filter = FILTERS.find((f) => f.key === params.filter) ?? FILTERS[0];
+  const shown = jobs.filter((j) => filter.test(j, now));
+  const next = queue[0];
+  const linkFor = (key: string) => `/?${new URLSearchParams({ ...(selected ? { assign: selected } : {}), filter: key })}`;
 
   return (
     <>
@@ -49,93 +66,123 @@ export default async function TodayPage() {
       </header>
       <AutoRefresh seconds={5} />
 
-      {requests.length > 0 ? (
-        <section className="card card-attention" aria-labelledby="requests-title">
-          <h2 id="requests-title" className="card-title">
-            New requests <span className="chip chip-amber">{requests.length}</span>
-          </h2>
-          <div className="table-wrap">
-            <table className="jobs">
-              <thead>
-                <tr>
-                  <th scope="col">When</th>
-                  <th scope="col">Booking</th>
-                  <th scope="col">Client</th>
-                  <th scope="col">Pickup area</th>
-                  <th scope="col">Estimate</th>
-                  <th scope="col">Requested</th>
-                </tr>
-              </thead>
-              <tbody>
-                {requests.map((r) => (
-                  <tr key={r.id}>
-                    <td>
-                      {r.mode === 'repeat' ? `From ${formatDay(r.startsAt)}` : formatRange(r.startsAt, r.endsAt)}
-                    </td>
-                    <td>
-                      <div className="job-title">{t(`services.${r.service}`)}</div>
-                      <div className="job-sub">
-                        {r.firstCode}, {t(`modes.${r.mode}`).toLowerCase()}
-                        {r.jobCount > 1 ? `, ${r.jobCount} trips` : ''}
-                        {r.rider !== 'me' ? `, ${t(`riders.${r.rider}`).toLowerCase()}` : ''}
-                      </div>
-                    </td>
-                    <td>{r.client}</td>
-                    <td>{r.pickupArea}</td>
-                    <td>{formatMoney(r.estimate, { whole: true })}</td>
-                    <td className="muted">{minutesAgo(r.createdAt, now)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <section className="kpis" aria-label="Today in numbers">
+        <div className="kpi">
+          <div className="kpi-label">Active jobs</div>
+          <div className="kpi-value">{kpis.activeJobs}</div>
+          <div className="kpi-sub">
+            {kpis.jobsToday} jobs today across {kpis.servicesToday} {kpis.servicesToday === 1 ? 'service' : 'services'}
+          </div>
+        </div>
+        <div className="kpi">
+          <div className="kpi-label">Crew on duty</div>
+          <div className="kpi-value">
+            {kpis.crewOnDuty} <span className="kpi-of">of {kpis.crewTotal}</span>
+          </div>
+          <div className="kpi-sub">{kpis.crewAvailable} available on call</div>
+        </div>
+        <div className="kpi">
+          <div className="kpi-label">Waiting for crew</div>
+          <div className={`kpi-value ${queue.length ? 'kpi-warn' : 'kpi-good'}`}>{queue.length}</div>
+          <div className="kpi-sub">
+            {next
+              ? `${t(`modes.${next.mode as JobView['mode']}`)} ${formatDay(next.startsAt) === today ? 'today' : formatDay(next.startsAt)} ${formatTime(next.startsAt)}`
+              : 'All jobs covered'}
+          </div>
+        </div>
+        <div className="kpi">
+          <div className="kpi-label">Revenue today</div>
+          <div className="kpi-value">{formatMoney(kpis.revenueToday, { whole: true })}</div>
+          <div className="kpi-sub">From {kpis.jobsToday} jobs, sample rates</div>
+        </div>
+      </section>
+
+      <div className="grid-2">
+        <section className="card map-placeholder" aria-labelledby="map-title">
+          <div className="card-head">
+            <h2 id="map-title" className="card-title">
+              Live map
+            </h2>
+            <span className="muted small">Live location comes in milestone 5</span>
+          </div>
+          <div className="map-empty">
+            <p>Crew positions and SOS alerts will show here.</p>
           </div>
         </section>
-      ) : null}
+        <NeedsCrewPanel panel={panel} queue={queue} result={params.result} now={now} />
+      </div>
 
-      <section className="card" aria-labelledby="jobs-title">
-        <h2 id="jobs-title" className="card-title">
-          Today and tomorrow
-        </h2>
-        {jobs.length === 0 ? (
-          <p className="empty">No jobs today or tomorrow.</p>
-        ) : (
-          <div className="table-wrap">
-            <table className="jobs">
-              <thead>
-                <tr>
-                  <th scope="col">Time</th>
-                  <th scope="col">Job</th>
-                  <th scope="col">Client</th>
-                  <th scope="col">Crew</th>
-                  <th scope="col">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {jobs.map((job) => {
-                  const day = formatDay(job.startsAt);
-                  return (
-                    <tr key={job.id}>
-                      <td>
-                        {day === today ? null : <div className="job-sub">{day.split(' ')[0]}</div>}
-                        {formatTime(job.startsAt)}
-                      </td>
-                      <td>
-                        <div className="job-title">{t(`services.${job.service}`)}</div>
-                        <div className="job-sub">{modeLine(job)}</div>
-                      </td>
-                      <td>{clientCell(job)}</td>
-                      <td>{job.crew.length ? job.crew.map((c) => c.displayName).join(', ') : 'Not assigned'}</td>
-                      <td>
-                        <StatusChip status={job.status} />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+      <div className="grid-2">
+        <section className="card" aria-labelledby="jobs-title">
+          <div className="card-head">
+            <h2 id="jobs-title" className="card-title">
+              Jobs today and tomorrow
+            </h2>
+            <nav className="filters" aria-label="Filter jobs">
+              {FILTERS.map((f) => (
+                <Link
+                  key={f.key}
+                  href={linkFor(f.key)}
+                  className="filter"
+                  aria-current={f.key === filter.key ? 'true' : undefined}
+                  scroll={false}
+                >
+                  {f.label} {jobs.filter((j) => f.test(j, now)).length}
+                </Link>
+              ))}
+            </nav>
           </div>
-        )}
-      </section>
+          {shown.length === 0 ? (
+            <p className="empty">No jobs here.</p>
+          ) : (
+            <div className="table-wrap">
+              <table className="jobs">
+                <thead>
+                  <tr>
+                    <th scope="col">Time</th>
+                    <th scope="col">Job</th>
+                    <th scope="col">Client</th>
+                    <th scope="col">Crew</th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((job) => {
+                    const day = formatDay(job.startsAt);
+                    return (
+                      <tr key={job.id} aria-current={job.code === selected ? 'true' : undefined}>
+                        <td>
+                          {day === today ? null : <div className="job-sub">{day.split(' ')[0]}</div>}
+                          {formatTime(job.startsAt)}
+                        </td>
+                        <td>
+                          <div className="job-title">{t(`services.${job.service}`)}</div>
+                          <div className="job-sub">{modeLine(job)}</div>
+                        </td>
+                        <td>{clientCell(job)}</td>
+                        <td>
+                          {job.crew.length ? job.crew.map((c) => c.displayName).join(', ') : null}
+                          {job.status === 'needs_crew' ? (
+                            <div>
+                              <Link href={`/?assign=${job.code}`} scroll={false}>
+                                {job.crew.length ? 'Add crew' : 'Assign'}
+                              </Link>
+                            </div>
+                          ) : null}
+                        </td>
+                        <td>
+                          <StatusChip status={job.status} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+        <DataProtection hiddenClients={facts.hiddenClients} childrenRides={facts.childrenRides} log={log} />
+      </div>
     </>
   );
 }

@@ -44,3 +44,19 @@ Answers to the open questions from the handoff review (agreed 26 Dec 2026). SPEC
 - **Job codes** come from a Postgres sequence (`job_code_seq`); the seed moves it past the seeded jobs, so new bookings continue at J-0521 after every Reset demo.
 - **Pickers in JavaScript.** Date and time pickers are drawn in the app's own style instead of a native picker module, so the milestone ships to installed builds through EAS Update without a new build.
 - **Dashboard.** The Today page refreshes every 5 seconds and shows a "New requests" panel (bookings of any date waiting for crew). Its jobs table shows today and tomorrow; the full bookings view is milestone 3.
+
+## Milestone 3: ops dashboard and assignment (defaults agreed with the owner)
+
+| # | Topic | Choice |
+|---|---|---|
+| 1 | Repeat plans | Assigning one person puts them on every later job of the series they are free for (children keep the same crew); days they cannot take stay "needs crew". Undo takes them off the same jobs. |
+| 2 | Duty roster | For a job today only crew on duty are matched; for later days everyone is. |
+| 3 | Live map | Its place is kept on the Today page; the map itself comes with live location (milestone 5). |
+| 4 | Header buttons | "Export report" comes with the access log work (milestone 8); bookings are made by clients, so there is no "New booking" button. |
+| 5 | Revenue today | The sum of today's job prices (sample rates). Invoices come in milestone 7. |
+| 6 | Crew response | An assignment by ops stands; crew do not accept or decline (as in the original plan). |
+
+- **Match score** (`packages/rules/src/matching.ts`): hard rules first (qualified for the service, not busy with a 30-minute travel buffer, at least 8 hours of rest, cleared for children, female officer when asked); then 100 points: language 25, distance 25, rest 15, free time around the job 10, dress code 10, preferred by the client or already driving the children 15.
+- **Distance** is measured from the end of the person's previous job that day, else from home, and scored relative to the nearest candidate, so a pickup far away (the airport) does not lower everyone's match.
+- **Assigning** checks every rule again inside one transaction that locks the booking's jobs, so two dashboards cannot fill the same seat. A job is "scheduled" once it has all its crew, and the booking "confirmed" once none of its jobs waits for crew. Crew pay is hours times the crew rate in the settings.
+- **New requests** from milestone 2 are now part of the Needs crew panel: one line per booking in the queue, with a "New" badge for 15 minutes.
