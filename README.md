@@ -100,17 +100,12 @@ Both print the target host first. `db:seed:neon` resets the demo on Neon; run it
 
 Both apps use development builds (not Expo Go), because background location, push and maps need native code. All the native modules for later milestones are already in the first build, so milestones 2 to 7 should need no new builds (exceptions below).
 
-```bash
-npm install -g eas-cli
-eas login
-cd apps/client && eas init     # then put the project id into app.config.ts
-cd ../crew && eas init
-```
+The EAS projects are `@kangkoreng/perisai` and `@kangkoreng/perisai-crew` on expo.dev; their ids are in each `app.config.ts`. Sign in once with `npx eas-cli login`.
 
-- **iPhone:** register it once with `eas device:create` (open the link on the iPhone and install the profile), then turn on Settings > Privacy & Security > Developer Mode.
-- **Build:** `eas build --profile development --platform all` in each app folder. The first iOS build asks for your Apple ID. EAS creates the certificates and profiles.
+- **iPhone:** register it once with `npx eas-cli device:create` (open the link on the iPhone and install the profile), then turn on Settings > Privacy & Security > Developer Mode.
+- **Build:** `npx eas-cli build --profile development --platform all` in each app folder. The first iOS build asks for your Apple ID. EAS creates the certificates and profiles.
 - **Run:** install the builds from the links EAS prints, start Metro with `pnpm dev:client` or `pnpm dev:crew` on the same Wi‑Fi, and open the app.
-- **API URL:** the apps read `EXPO_PUBLIC_API_URL` from `.env` (local Metro) or from the EAS environment (standalone builds).
+- **API URL:** builds get `EXPO_PUBLIC_API_URL` from `eas.json` (the live Vercel URL). When Metro on your Mac serves the app, the value in `.env` wins: a LAN address such as `http://192.168.1.10:3000` for the local API, or the Vercel URL to use the live API.
 
 Settings that are baked into the native build, so changing them later means a new build:
 

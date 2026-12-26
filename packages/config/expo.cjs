@@ -13,7 +13,7 @@ function loadRootEnv() {
 }
 
 /**
- * @param {{ app: 'client' | 'crew', projectId?: string, plugins?: any[], ios?: object, android?: object }} opts
+ * @param {{ app: 'client' | 'crew', owner?: string, projectId?: string, plugins?: any[], ios?: object, android?: object }} opts
  */
 function makeExpoConfig(opts) {
   loadRootEnv();
@@ -26,6 +26,7 @@ function makeExpoConfig(opts) {
   return {
     name: id.name,
     slug: id.slug,
+    ...(opts.owner ? { owner: opts.owner } : {}),
     scheme: id.scheme,
     version: '0.1.0',
     orientation: 'portrait',

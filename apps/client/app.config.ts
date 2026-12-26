@@ -2,11 +2,13 @@ import type { ExpoConfig } from 'expo/config';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { makeExpoConfig } = require('../../packages/config/expo.cjs');
 
-// Set after running `eas init` in this folder (not a secret).
-const EAS_PROJECT_ID = process.env.EAS_PROJECT_ID_CLIENT ?? '';
+// EAS project on expo.dev (not secrets).
+const EAS_OWNER = 'kangkoreng';
+const EAS_PROJECT_ID = '666f3c21-fd0f-4d09-ba11-658f650f5558';
 
 const config: ExpoConfig = makeExpoConfig({
   app: 'client',
+  owner: EAS_OWNER,
   projectId: EAS_PROJECT_ID,
   plugins: [
     [
