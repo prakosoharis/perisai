@@ -1,10 +1,11 @@
 import { createDb } from '../client';
 import { seedDemo } from '../seed';
+import { cliDatabaseUrl } from './target';
 
-const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
+const url = cliDatabaseUrl();
 const password = process.env.DEMO_PASSWORD;
-if (!url || !password) {
-  console.error('Set DATABASE_URL and DEMO_PASSWORD in .env first.');
+if (!password) {
+  console.error('Set DEMO_PASSWORD in .env first.');
   process.exit(1);
 }
 const handle = createDb(url);

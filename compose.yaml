@@ -1,0 +1,25 @@
+# Local Postgres for development: `pnpm db:up` starts it, `pnpm db:down` stops it (data is kept
+# in the perisai-pg volume; `docker compose down -v` deletes it).
+# Postgres 18 matches Neon's default. Bound to 127.0.0.1 so it is not reachable from the network.
+# The credentials below are for this local container only; override them in .env if you like.
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-perisai}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-perisai}
+      POSTGRES_DB: ${POSTGRES_DB:-perisai}
+      TZ: UTC
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - perisai-pg:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  perisai-pg:

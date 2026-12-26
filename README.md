@@ -26,18 +26,22 @@ Read in this order:
 
 - Node 22.13 or later (built with Node 26)
 - pnpm 12: `npm install -g pnpm`
+- Docker Desktop (runs the local Postgres)
 
 ## Run it locally
 
 ```bash
 pnpm install
 cp .env.example .env    # then set AUTH_SECRET and DEMO_PASSWORD
+pnpm db:up              # Postgres 18 in Docker on 127.0.0.1:5432 (compose.yaml)
 pnpm db:migrate
 pnpm db:seed
 pnpm dev:ops            # http://localhost:3000
 ```
 
-With the default `DATABASE_URL=pglite://../../.data/pglite` this runs on an in-process Postgres stored in `.data/`, so no Neon account is needed for local work. Stop the dashboard before running `db:migrate` or `db:seed` against PGlite (only one process can open it).
+The default `DATABASE_URL` points at the Docker Postgres, so no Neon account is needed for local work. `pnpm db:down` stops it and keeps the data; `docker compose down -v` deletes the data too.
+
+`pnpm db:migrate` and `pnpm db:seed` only ever touch the local database. Neon has its own commands (see the deploy section), so a local reset can never wipe the demo database by accident.
 
 Run `pnpm db:seed` again at any time to restore the demo day. It places every job relative to today in Kuala Lumpur, and the statuses show the day as the design does, around 14:20.
 
@@ -63,18 +67,19 @@ pnpm typecheck
 pnpm test
 ```
 
-Tests run against an in-memory Postgres (PGlite), so they need no network or database. The API tests cover sign-in, role scoping, blocked access with logging, the T-2h route unlock, children's details, hidden client names and phone masking.
+Tests run against an in-memory Postgres (PGlite), so they need no network, Docker or database. The API tests cover sign-in, role scoping, blocked access with logging, the T-2h route unlock, children's details, hidden client names and phone masking.
 
 ## Deploy the API and dashboard (Vercel + Neon)
 
 1. Create a Neon project in **AWS Asia Pacific (Singapore)**.
 2. Create a Vercel project from this repo with **Root Directory** `apps/ops`. Vercel detects pnpm and Next.js. `apps/ops/vercel.json` pins functions to Singapore (`sin1`).
 3. In Vercel, set `DATABASE_URL` (Neon pooled), `AUTH_SECRET` and `DEMO_PASSWORD` for Production and Preview.
-4. From your Mac, with `DATABASE_URL_UNPOOLED` and `DEMO_PASSWORD` in `.env` pointing at Neon:
+4. From your Mac, with the Neon **direct** connection string in `NEON_DATABASE_URL` in `.env`:
    ```bash
-   pnpm db:migrate
-   pnpm db:seed
+   pnpm db:migrate:neon
+   pnpm db:seed:neon
    ```
+   Both print the target host first. `db:seed:neon` resets the demo on Neon.
 5. Check `https://<your-app>.vercel.app/api/v1/health` returns `{"ok":true,…}`.
 
 ## Mobile apps (Expo / EAS)

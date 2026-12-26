@@ -24,4 +24,5 @@ Answers to the open questions from the handoff review (agreed 26 Dec 2026). SPEC
 - **Sessions.** Random tokens; only an HMAC (keyed with `AUTH_SECRET`) is stored. Phones stay signed in for 30 days, the dashboard for 7. Reset demo keeps user ids stable, so phones stay signed in after a reset.
 - **Brand config** lives in `packages/config/brand.json` (read by the dashboard, both apps and the Expo app configs).
 - **Rates** were adjusted so the client estimates match the design samples (e.g. private driver RM 80/h, single trip RM 180).
-- **Local database.** `DATABASE_URL=pglite://…` runs an in-process Postgres, so the dashboard and API work locally without Neon. Tests use the same in memory.
+- **Local database.** Postgres 18 in Docker (`compose.yaml`, `pnpm db:up`), the same major version as Neon. `createDb` uses node-postgres for it and Neon's serverless driver for `*.neon.tech` hosts. Tests use PGlite in memory so they need no Docker.
+- **Neon URL kept apart.** The CLI targets Neon only with `--neon` (`pnpm db:migrate:neon`, `pnpm db:seed:neon`), reading `NEON_DATABASE_URL`. A plain `pnpm db:seed` resets only the local database.
