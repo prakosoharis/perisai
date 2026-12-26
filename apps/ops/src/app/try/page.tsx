@@ -12,11 +12,13 @@ const LINKS = {
   expoGoAndroid: 'https://play.google.com/store/apps/details?id=host.exp.exponent',
   client: {
     expoGo: 'exp://u.expo.dev/666f3c21-fd0f-4d09-ba11-658f650f5558?channel-name=expo-go',
-    apk: 'https://expo.dev/accounts/kangkoreng/projects/perisai/builds/d0953d1d-105a-495a-9076-0357d70cda80',
+    // The APK file itself (build d0953d1d), so Android downloads the app instead of opening an Expo page.
+    apk: 'https://expo.dev/artifacts/eas/P6EgWwOdHFZ7UWlzzKs7b1VuGSrfs9mWlwvZ09XpUAk.apk',
   },
   crew: {
     expoGo: 'exp://u.expo.dev/8148b33f-e7a4-403f-bb3a-1902c0333429?channel-name=expo-go',
-    apk: 'https://expo.dev/accounts/kangkoreng/projects/perisai-crew/builds/68513840-6940-4c7c-a227-f71646a36c12',
+    // Build 68513840.
+    apk: 'https://expo.dev/artifacts/eas/NfNenSh2HT7uCdWu7ALA1bmgcoMpk-gDbDFITvimItg.apk',
   },
 };
 
@@ -56,7 +58,9 @@ export default function TryPage() {
             Android
           </h2>
           <p className="muted small">
-            Install the apps directly (allow installs from your browser when Android asks):
+            Tap to download the app file (about 110 MB, Wi-Fi recommended), open it from the
+            download notification and tap Install. Allow installs from your browser when Android
+            asks. The apps appear as Perisai (navy icon) and Perisai Crew (gold icon).
           </p>
           <div className="try-buttons">
             <a className="btn-primary try-button" href={LINKS.client.apk}>
