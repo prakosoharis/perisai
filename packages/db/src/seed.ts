@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
 import { brand } from '@perisai/config';
-import { klAt, klDate } from '@perisai/shared';
+import { addDays, klAt, klDate, klDateString } from '@perisai/shared';
 import { sql } from 'drizzle-orm';
 import type { Db } from './client';
 import { hashPassword } from './password';
 import * as s from './schema';
 import {
   accessLogLines,
+  clientPlaces,
   clients,
   crew,
   DEMO_EMAIL_DOMAIN,
@@ -49,7 +50,7 @@ export async function seedDemo(db: Db, { now = new Date(), password }: SeedOptio
   await db.transaction(async (tx) => {
     await tx.execute(sql`
       TRUNCATE access_log, preferred_crew, job_tags, job_crew, job_stops, jobs, bookings,
-        settings, crew_profiles, client_profiles RESTART IDENTITY
+        settings, crew_profiles, client_places, client_profiles RESTART IDENTITY
     `);
 
     const upsertUser = (u: SeedUser, role: 'client' | 'ops' | 'crew') =>
@@ -122,7 +123,9 @@ export async function seedDemo(db: Db, { now = new Date(), password }: SeedOptio
           femaleOfficerRequested: j.femaleOfficerRequested ?? false,
           clientAlias: j.clientAlias ?? null,
           note: j.note ?? null,
-          recurrence: j.recurrence ?? null,
+          recurrence: j.recurrence
+            ? { from: klDateString(now), to: addDays(klDateString(now), 27), ...j.recurrence }
+            : null,
           startsAt,
           endsAt,
           estimate: j.price,
@@ -163,6 +166,13 @@ export async function seedDemo(db: Db, { now = new Date(), password }: SeedOptio
     }
 
     await tx.insert(s.preferredCrew).values({ clientUserId: stableId('sofia'), crewUserId: stableId('hafiz') });
+
+    await tx.insert(s.clientPlaces).values(
+      clientPlaces.map(({ client, ...p }, i) => ({ clientUserId: stableId(client), seq: i + 1, ...p })),
+    );
+
+    // New bookings continue after the highest seeded job code.
+    await tx.execute(sql`SELECT setval('job_code_seq', (SELECT max(substring(code from 3)::int) FROM jobs))`);
 
     await tx.insert(s.settings).values([
       { key: 'rates', value: brand.rates },

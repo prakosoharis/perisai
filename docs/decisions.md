@@ -25,4 +25,22 @@ Answers to the open questions from the handoff review (agreed 26 Dec 2026). SPEC
 - **Brand config** lives in `packages/config/brand.json` (read by the dashboard, both apps and the Expo app configs).
 - **Rates** were adjusted so the client estimates match the design samples (e.g. private driver RM 80/h, single trip RM 180).
 - **Local database.** Postgres 18 in Docker (`compose.yaml`, `pnpm db:up`), the same major version as Neon. `createDb` uses node-postgres for it and Neon's serverless driver for `*.neon.tech` hosts. Tests use PGlite in memory so they need no Docker.
-- **Neon URL kept apart.** The CLI targets Neon only with `--neon` (`pnpm db:migrate:neon`, `pnpm db:seed:neon`), reading `NEON_DATABASE_URL`. A plain `pnpm db:seed` resets only the local database.
+- **Neon URL kept apart.** The CLI targets Neon only with `--neon` (`pnpm db:migrate:neon`, `pnpm db:seed:neon`), reading `NEON_DATABASE_URL`. Without `--neon` it reads only `DATABASE_URL` and refuses a Neon host, so a plain `pnpm db:seed` can never reset the demo database, whatever else is in `.env`.
+
+## Milestone 2: booking flow (defaults agreed with the owner)
+
+| # | Topic | Choice |
+|---|---|---|
+| 1 | Booking window | First start at least 60 minutes from now, at most 60 days ahead. |
+| 2 | Single trip | Blocks the crew member for 2 hours (no routing yet); they are free again after that. |
+| 3 | Repeat plan | Default 4 weeks, 1 to 8 weeks. One job per time slot per chosen day; priced per service day ("Monthly plan, 20 days"). |
+| 4 | Services | Every service, mode and rider can be booked. Close protection is still assigned by ops (milestone 3). Secure escort needs 2 crew. |
+| 5 | Payment | None at booking. Invoice and mocked FPX come at the end of the trip (milestone 7). |
+| 6 | Status | A new booking is `requested` and its jobs `needs_crew` until ops assigns crew (milestone 3). |
+
+- **Prices.** The app shows a live estimate with the same `estimateBooking` the server uses, from the rates in the ops settings. The server always recomputes the price and ignores any price an app sends.
+- **Double taps.** The app sends a random `requestId`; the same id again returns the first booking (HTTP 200) instead of a copy.
+- **Addresses.** A saved place (Home, Office, School) in one tap, or a typed address with an area from a fixed list (`packages/config/src/areas.ts`). The area is what crew see before the route unlocks, and its centre is the map position of a typed address (there is no geocoding without a Google key).
+- **Job codes** come from a Postgres sequence (`job_code_seq`); the seed moves it past the seeded jobs, so new bookings continue at J-0521 after every Reset demo.
+- **Pickers in JavaScript.** Date and time pickers are drawn in the app's own style instead of a native picker module, so the milestone ships to installed builds through EAS Update without a new build.
+- **Dashboard.** The Today page refreshes every 5 seconds and shows a "New requests" panel (bookings of any date waiting for crew). Its jobs table shows today and tomorrow; the full bookings view is milestone 3.

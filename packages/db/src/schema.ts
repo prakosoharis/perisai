@@ -7,10 +7,12 @@ import {
   integer,
   jsonb,
   pgEnum,
+  pgSequence,
   pgTable,
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -110,6 +112,28 @@ export const clientProfiles = pgTable('client_profiles', {
   accountNote: text('account_note'),
 });
 
+/** Places a client saved for quick booking (Home, Office, School). */
+export const clientPlaces = pgTable(
+  'client_places',
+  {
+    id: id(),
+    clientUserId: uuid('client_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    seq: integer('seq').notNull(),
+    label: text('label').notNull(),
+    address: text('address').notNull(),
+    /** Area key from @perisai/config `areas`. */
+    area: text('area').notNull(),
+    lat: doublePrecision('lat').notNull(),
+    lng: doublePrecision('lng').notNull(),
+  },
+  (t) => [index('client_places_client_idx').on(t.clientUserId)],
+);
+
+/** Numbers for job codes (J-0521, J-0522, ...). The seed moves it past the seeded jobs. */
+export const jobCodeSeq = pgSequence('job_code_seq', { startWith: 1000 });
+
 export const bookings = pgTable(
   'bookings',
   {
@@ -128,15 +152,25 @@ export const bookings = pgTable(
     /** Code that hides the client's name on sensitive jobs, e.g. "VIP-07". */
     clientAlias: text('client_alias'),
     note: text('note'),
-    /** For repeat bookings: weekdays (1 = Monday) and start times. */
-    recurrence: jsonb('recurrence').$type<{ weekdays: number[]; times: string[] }>(),
+    /** For repeat bookings: the plan's dates, weekdays (1 = Monday) and daily time slots (KL time). */
+    recurrence: jsonb('recurrence').$type<{
+      from: string;
+      to: string;
+      weekdays: number[];
+      slots: { start: string; end: string }[];
+    }>(),
+    /** The app's request id, so a double tap cannot create two bookings. */
+    requestId: text('request_id'),
     startsAt: ts('starts_at').notNull(),
     endsAt: ts('ends_at').notNull(),
     estimate: integer('estimate').notNull(),
     status: bookingStatusEnum('status').notNull().default('requested'),
     createdAt: createdAt(),
   },
-  (t) => [index('bookings_client_idx').on(t.clientUserId)],
+  (t) => [
+    index('bookings_client_idx').on(t.clientUserId),
+    uniqueIndex('bookings_client_request_idx').on(t.clientUserId, t.requestId),
+  ],
 );
 
 export const jobs = pgTable(

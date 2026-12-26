@@ -1,6 +1,6 @@
 import { schema, seedDemo, demoEmail } from '@perisai/db';
 import { runMigrations } from '@perisai/db/migrate';
-import { klAt } from '@perisai/shared';
+import { addDays, klAt, klDateString, type BookingOptions, type BookingSummary } from '@perisai/shared';
 import { desc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as health } from '@/app/api/v1/health/route';
@@ -9,8 +9,11 @@ import { POST as logoutRoute } from '@/app/api/v1/auth/logout/route';
 import { GET as me } from '@/app/api/v1/me/route';
 import { GET as listJobs } from '@/app/api/v1/jobs/route';
 import { GET as getJob } from '@/app/api/v1/jobs/[id]/route';
+import { GET as getBookingOptions } from '@/app/api/v1/booking-options/route';
+import { GET as listBookings, POST as postBooking } from '@/app/api/v1/bookings/route';
 import { getDbHandle } from '@/server/db';
 import type { JobView } from '@perisai/shared';
+import { randomUUID } from 'node:crypto';
 
 const PASSWORD = 'test-password-1';
 // The demo day, as the dashboard design shows it: today at 14:20 in Kuala Lumpur.
@@ -260,5 +263,188 @@ describe('phone numbers', () => {
       const text = JSON.stringify((await openJob(tokens[key]!, code)).body);
       for (const r of raw) expect(text).not.toContain(r);
     }
+  });
+});
+
+describe('booking', () => {
+  const tomorrow = () => addDays(klDateString(DEMO_NOW), 1);
+  const book = async (token: string, body: Record<string, unknown>) => {
+    const res = await postBooking(req('/api/v1/bookings', { method: 'POST', token, body: JSON.stringify(body) }));
+    return {
+      status: res.status,
+      body: (await res.json()) as { booking: BookingSummary; issues?: { code: string }[] },
+    };
+  };
+  const hourly = (overrides: Record<string, unknown> = {}) => ({
+    requestId: randomUUID(),
+    service: 'private_driver',
+    rider: 'me',
+    schedule: { kind: 'hourly', date: tomorrow(), start: '10:00', end: '15:00' },
+    route: { pickup: { address: '18 Jalan Batai', area: 'damansara-heights' } },
+    ...overrides,
+  });
+  const jobsOf = (bookingId: string) =>
+    db().select().from(schema.jobs).where(eq(schema.jobs.bookingId, bookingId)).orderBy(schema.jobs.startsAt);
+
+  it('gives the client rates without crew pay, and their saved places', async () => {
+    const res = await getBookingOptions(req('/api/v1/booking-options', { token: tokens.sofia }));
+    const body = (await res.json()) as BookingOptions;
+    expect(res.status).toBe(200);
+    expect(body.rates.private_driver).toEqual({
+      hourly: 8000,
+      minimumHours: 3,
+      overtimeHourly: 10000,
+      singleTrip: 18000,
+      repeatPerDay: 8000,
+    });
+    expect(JSON.stringify(body)).not.toContain('crewHourly');
+    expect(body.places.map((p) => p.label)).toEqual(['Home', 'Office', 'School']);
+    const crew = await getBookingOptions(req('/api/v1/booking-options', { token: tokens.hafiz }));
+    expect(crew.status).toBe(403);
+  });
+
+  it('creates a booking with jobs waiting for crew, priced on the server', async () => {
+    const res = await book(tokens.sofia, { ...hourly(), estimate: 1, price: 1 });
+    expect(res.status).toBe(201);
+    expect(res.body.booking).toMatchObject({
+      status: 'requested',
+      estimate: 40_000,
+      jobCount: 1,
+      pickupArea: 'Damansara Heights',
+    });
+    expect(res.body.booking.next).toMatchObject({ status: 'needs_crew', crew: [] });
+    const [job] = await jobsOf(res.body.booking.id);
+    expect(job).toMatchObject({
+      status: 'needs_crew',
+      price: 40_000,
+      crewNeeded: 1,
+      pickupArea: 'Damansara Heights',
+    });
+    expect(job!.code).toMatch(/^J-05\d\d$/);
+  });
+
+  it('shows the new booking to ops and to the client', async () => {
+    const res = await book(tokens.sofia, hourly());
+    const code = res.body.booking.next!.code;
+    const ops = (await (await listJobs(req('/api/v1/jobs', { token: tokens.aisyah }))).json()) as {
+      jobs: JobView[];
+    };
+    expect(ops.jobs.find((j) => j.code === code)).toMatchObject({
+      status: 'needs_crew',
+      clientLabel: 'Sofia A.',
+    });
+    const mine = await (await listBookings(req('/api/v1/bookings', { token: tokens.sofia }))).json();
+    expect((mine as { bookings: BookingSummary[] }).bookings.some((b) => b.id === res.body.booking.id)).toBe(true);
+  });
+
+  it('does not book twice when the same request is sent again', async () => {
+    const body = hourly();
+    const first = await book(tokens.sofia, body);
+    const again = await book(tokens.sofia, body);
+    expect(first.status).toBe(201);
+    expect(again.status).toBe(200);
+    expect(again.body.booking.id).toBe(first.body.booking.id);
+    const rows = await db().select().from(schema.bookings).where(eq(schema.bookings.requestId, body.requestId));
+    expect(rows).toHaveLength(1);
+  });
+
+  it('lets only clients book, and logs the blocked attempt', async () => {
+    expect((await book(tokens.hafiz, hourly())).status).toBe(403);
+    expect(await lastLog()).toMatchObject({
+      action: 'blocked',
+      outcome: 'blocked',
+      entityType: 'booking',
+    });
+    expect((await book(tokens.aisyah, hourly())).status).toBe(403);
+  });
+
+  it('refuses bookings that break a rule, and malformed ones', async () => {
+    const soon = await book(
+      tokens.sofia,
+      hourly({
+        schedule: { kind: 'hourly', date: klDateString(DEMO_NOW), start: '14:45', end: '18:00' },
+      }),
+    );
+    expect(soon.status).toBe(422);
+    expect(soon.body.issues).toEqual([{ field: 'schedule', code: 'too_soon' }]);
+    const bad = await book(tokens.sofia, { ...hourly(), service: 'helicopter' });
+    expect(bad.status).toBe(422);
+  });
+
+  it('turns a repeat plan into one job per slot per day, with codes in sequence', async () => {
+    const from = tomorrow();
+    const res = await book(tokens.sofia, {
+      ...hourly(),
+      schedule: {
+        kind: 'repeat',
+        from,
+        to: addDays(from, 6),
+        weekdays: [1, 2, 3, 4, 5, 6, 7],
+        slots: [
+          { start: '07:00', end: '08:00' },
+          { start: '13:30', end: '14:30' },
+        ],
+      },
+      route: {
+        pickup: { address: 'Home', area: 'damansara-heights' },
+        stops: [],
+        dropoff: { address: 'Office', area: 'klcc' },
+      },
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.booking).toMatchObject({ mode: 'repeat', jobCount: 14, estimate: 7 * 8000 });
+    const jobs = await jobsOf(res.body.booking.id);
+    const numbers = jobs.map((j) => Number(j.code.slice(2)));
+    expect(numbers).toEqual(numbers.map((_, i) => numbers[0]! + i));
+    expect(jobs.reduce((sum, j) => sum + j.price, 0)).toBe(7 * 8000);
+  });
+
+  it("uses a saved place only when it is the client's own", async () => {
+    const [limPlace] = await db()
+      .select()
+      .from(schema.clientPlaces)
+      .where(eq(schema.clientPlaces.label, 'Home'))
+      .orderBy(schema.clientPlaces.seq)
+      .offset(1);
+    const res = await book(
+      tokens.sofia,
+      hourly({
+        route: {
+          pickup: { placeId: limPlace!.id, address: 'Lobby, Pavilion KL', area: 'bukit-bintang' },
+        },
+      }),
+    );
+    expect(res.status).toBe(201);
+    const [job] = await jobsOf(res.body.booking.id);
+    const stops = await db().select().from(schema.jobStops).where(eq(schema.jobStops.jobId, job!.id));
+    expect(stops[0]).toMatchObject({
+      address: 'Lobby, Pavilion KL',
+      area: 'Bukit Bintang',
+      label: 'Pickup',
+    });
+  });
+
+  it("keeps children's details for the client and hides them from ops", async () => {
+    const res = await book(
+      tokens.sofia,
+      hourly({
+        rider: 'children',
+        children: [{ name: 'Aina', school: 'Kiara Hills International School' }],
+        femaleOfficer: true,
+      }),
+    );
+    expect(res.status).toBe(201);
+    const code = res.body.booking.next!.code;
+    const asOps = await openJob(tokens.aisyah, code);
+    expect(asOps.body.job).toMatchObject({ children: null, childrenCount: 1 });
+    const asClient = await openJob(tokens.sofia, code);
+    expect(asClient.body.job.children).toEqual([{ name: 'Aina', school: 'Kiara Hills International School' }]);
+  });
+
+  it('sends two crew on a secure escort', async () => {
+    const res = await book(tokens.sofia, hourly({ service: 'secure_escort' }));
+    const [job] = await jobsOf(res.body.booking.id);
+    expect(job!.crewNeeded).toBe(2);
+    expect(res.body.booking.estimate).toBe(5 * 16_000);
   });
 });

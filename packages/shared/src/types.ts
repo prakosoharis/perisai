@@ -91,3 +91,66 @@ export interface JobView {
 export interface ApiErrorBody {
   error: { code: string; message: string };
 }
+
+/** Client prices for one service, in sen. What crew earn is never sent to the apps. */
+export interface ClientRates {
+  hourly: number;
+  minimumHours: number;
+  overtimeHourly: number;
+  singleTrip: number;
+  repeatPerDay: number;
+}
+
+export interface SavedPlace {
+  id: string;
+  label: string;
+  address: string;
+  /** Area key, see `areas` in @perisai/config. */
+  area: string;
+}
+
+/** Everything the Book screen needs, from GET /api/v1/booking-options. */
+export interface BookingOptions {
+  rates: Record<ServiceKey, ClientRates>;
+  places: SavedPlace[];
+  rules: {
+    minLeadMinutes: number;
+    maxDaysAhead: number;
+    maxRepeatWeeks: number;
+    defaultRepeatWeeks: number;
+    singleTripHours: number;
+  };
+}
+
+export type BookingStatus = 'requested' | 'confirmed' | 'cancelled';
+
+/** One booking as its client sees it in "My bookings". */
+export interface BookingSummary {
+  id: string;
+  service: ServiceKey;
+  mode: BookingModeKey;
+  rider: RiderKey;
+  status: BookingStatus;
+  startsAt: string;
+  endsAt: string;
+  /** Total price, in sen. */
+  estimate: number;
+  pickupArea: string;
+  /** How many jobs the booking holds (more than one for a repeat plan). */
+  jobCount: number;
+  /** The next job that has not ended yet, if any. */
+  next: {
+    code: string;
+    startsAt: string;
+    endsAt: string;
+    status: JobStatus;
+    crew: string[];
+  } | null;
+  createdAt: string;
+}
+
+/** Why the server refused a booking; codes match `validateBooking` in @perisai/rules. */
+export interface BookingIssueBody {
+  error: { code: 'invalid_booking'; message: string };
+  issues: { field: string; code: string }[];
+}

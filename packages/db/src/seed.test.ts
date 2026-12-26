@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, type DbHandle } from './client';
 import { runMigrations } from './migrate';
@@ -71,6 +71,28 @@ describe('demo seed', () => {
     expect(await handle.db.select().from(s.jobs)).toHaveLength(9);
     expect((await handle.db.select().from(s.accessLog)).map((l) => l.summary)).not.toContain('extra');
     expect(await handle.db.select().from(s.sessions)).toHaveLength(1);
+  });
+
+  it('gives Sofia her saved places for booking', async () => {
+    const places = await handle.db
+      .select()
+      .from(s.clientPlaces)
+      .where(eq(s.clientPlaces.clientUserId, stableId('sofia')));
+    expect(places.map((p) => p.label)).toEqual(['Home', 'Office', 'School']);
+    expect(places[0]).toMatchObject({
+      area: 'damansara-heights',
+      address: '18 Jalan Batai, Damansara Heights',
+    });
+  });
+
+  it('continues job codes after the seeded jobs, also after a reset', async () => {
+    const next = async () => {
+      const r = await handle.db.execute<{ n: string }>(sql`SELECT nextval('job_code_seq') AS n`);
+      return Number(((r as unknown as { rows?: { n: string }[] }).rows ?? (r as unknown as { n: string }[]))[0]!.n);
+    };
+    expect(await next()).toBe(521);
+    await seedDemo(handle.db, { now, password: 'test-password-1' });
+    expect(await next()).toBe(521);
   });
 
   it('refuses to seed without a proper password', async () => {

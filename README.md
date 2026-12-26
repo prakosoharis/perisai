@@ -41,7 +41,7 @@ pnpm dev:ops            # http://localhost:3000
 
 The default `DATABASE_URL` points at the Docker Postgres, so no Neon account is needed for local work. `pnpm db:down` stops it and keeps the data; `docker compose down -v` deletes the data too.
 
-`pnpm db:migrate` and `pnpm db:seed` only ever touch the local database. Neon has its own commands (see the deploy section), so a local reset can never wipe the demo database by accident.
+`pnpm db:migrate` and `pnpm db:seed` only ever touch the database in `DATABASE_URL`, and refuse to run if it is a Neon URL. Neon has its own commands (see the deploy section), so a local reset can never wipe the demo database by accident.
 
 Run `pnpm db:seed` again at any time to restore the demo day. It places every job relative to today in Kuala Lumpur, and the statuses show the day as the design does, around 14:20.
 

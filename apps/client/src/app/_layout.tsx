@@ -8,6 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { API_URL } from '@/lib/config';
+import { DraftProvider } from '@/lib/draft';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -28,16 +29,23 @@ function Routes() {
 
   if (!ready) return null;
   const signedIn = status === 'signedIn';
-  return (
+  const stack = (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="index" />
+        <Stack.Screen name="when" />
+        <Stack.Screen name="route" />
+        <Stack.Screen name="requested" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="bookings" />
+        <Stack.Screen name="account" />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="login" />
       </Stack.Protected>
     </Stack>
   );
+  // The booking draft lives above the screens so When and Route edit the same booking.
+  return signedIn ? <DraftProvider>{stack}</DraftProvider> : stack;
 }
 
 export default function RootLayout() {

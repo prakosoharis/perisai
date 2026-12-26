@@ -8,3 +8,75 @@ export const loginRequestSchema = z.object({
 });
 
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
+
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM');
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
+
+/** One place on a route. A saved place is sent with its id; a typed address names its area. */
+export const placeInputSchema = z.object({
+  placeId: z.string().uuid().optional(),
+  label: z.string().trim().max(60).optional(),
+  address: z.string().trim().min(3).max(200),
+  /** Area key from @perisai/config `areas`. */
+  area: z.string().trim().min(1).max(60),
+});
+
+/**
+ * When the client needs us. The kind is the booking mode. Dates and times are
+ * Kuala Lumpur wall-clock values.
+ */
+export const scheduleSchema = z.discriminatedUnion('kind', [
+  /** A block of time; an end at or before the start means the next day (e.g. 18:00 to 01:00). */
+  z.object({ kind: z.literal('hourly'), date: isoDate, start: hhmm, end: hhmm }),
+  z.object({ kind: z.literal('single_trip'), date: isoDate, pickup: hhmm }),
+  /** Every chosen weekday (1 = Monday) between `from` and `to`, once per slot. */
+  z.object({
+    kind: z.literal('repeat'),
+    from: isoDate,
+    to: isoDate,
+    weekdays: z.array(z.number().int().min(1).max(7)).min(1).max(7),
+    slots: z
+      .array(z.object({ start: hhmm, end: hhmm }))
+      .min(1)
+      .max(2),
+  }),
+]);
+
+export const bookingRequestSchema = z.object({
+  /** Random id from the app, so a double tap cannot create two bookings. */
+  requestId: z.string().uuid(),
+  service: z.enum(['private_driver', 'secure_escort', 'close_protection']),
+  rider: z.enum(['me', 'someone_else', 'children']),
+  passenger: z
+    .object({
+      name: z.string().trim().min(2).max(80),
+      phone: z
+        .string()
+        .trim()
+        .regex(/^\+?[\d\s-]{6,20}$/, 'Enter a phone number'),
+    })
+    .optional(),
+  children: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(60),
+        school: z.string().trim().min(2).max(100),
+      }),
+    )
+    .max(6)
+    .default([]),
+  femaleOfficer: z.boolean().default(false),
+  schedule: scheduleSchema,
+  route: z.object({
+    pickup: placeInputSchema,
+    stops: z.array(placeInputSchema).max(5).default([]),
+    dropoff: placeInputSchema.optional(),
+  }),
+  note: z.string().trim().max(500).optional(),
+});
+
+export type PlaceInput = z.infer<typeof placeInputSchema>;
+export type Schedule = z.infer<typeof scheduleSchema>;
+export type BookingRequest = z.infer<typeof bookingRequestSchema>;
+/** What the app sends (defaults not yet applied). */
+export type BookingRequestInput = z.input<typeof bookingRequestSchema>;

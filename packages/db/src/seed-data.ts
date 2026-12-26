@@ -73,7 +73,8 @@ export interface SeedJob {
   passengerPhone?: string;
   children?: { name: string; school: string }[];
   femaleOfficerRequested?: boolean;
-  recurrence?: { weekdays: number[]; times: string[] };
+  /** Weekdays (1 = Monday) and daily slots; the seed plans four weeks from today. */
+  recurrence?: { weekdays: number[]; slots: { start: string; end: string }[] };
   crewNeeded?: number;
   languagesNeeded?: string[];
 }
@@ -432,7 +433,13 @@ export const jobs: SeedJob[] = [
       { name: 'Chloe Lim', school: 'Kiara Hills International School' },
     ],
     femaleOfficerRequested: true,
-    recurrence: { weekdays: [1, 2, 3, 4, 5], times: ['06:45', '13:30'] },
+    recurrence: {
+      weekdays: [1, 2, 3, 4, 5],
+      slots: [
+        { start: '06:45', end: '07:30' },
+        { start: '13:30', end: '14:15' },
+      ],
+    },
     tags: ['school run'],
   },
   {
@@ -456,7 +463,13 @@ export const jobs: SeedJob[] = [
       { name: 'Chloe Lim', school: 'Kiara Hills International School' },
     ],
     femaleOfficerRequested: true,
-    recurrence: { weekdays: [1, 2, 3, 4, 5], times: ['06:45', '13:30'] },
+    recurrence: {
+      weekdays: [1, 2, 3, 4, 5],
+      slots: [
+        { start: '06:45', end: '07:30' },
+        { start: '13:30', end: '14:15' },
+      ],
+    },
     tags: ['school run'],
   },
   {
@@ -606,6 +619,15 @@ export const jobs: SeedJob[] = [
 ];
 
 /** Access-log lines from the dashboard design. Only lines already in the past are seeded. */
+/** Saved places for quick booking in the client app. Area keys come from @perisai/config `areas`. */
+export const clientPlaces: { client: string; label: string; address: string; area: string; lat: number; lng: number }[] = [
+  { client: 'sofia', label: 'Home', ...place.damansaraHome, area: 'damansara-heights' },
+  { client: 'sofia', label: 'Office', ...place.klccOffice, area: 'klcc' },
+  { client: 'sofia', label: 'School', ...place.school, area: 'mont-kiara' },
+  { client: 'lim', label: 'Home', ...place.limHome, area: 'mont-kiara' },
+  { client: 'lim', label: 'School', ...place.school, area: 'mont-kiara' },
+];
+
 export const accessLogLines: {
   time: string;
   actor: string;

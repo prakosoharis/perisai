@@ -1,11 +1,13 @@
-import type { LoginRequest } from './schemas';
-import type { ApiErrorBody, JobView, SessionUser } from './types';
+import type { BookingRequestInput, LoginRequest } from './schemas';
+import type { ApiErrorBody, BookingIssueBody, BookingOptions, BookingSummary, JobView, SessionUser } from './types';
 
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
     public readonly code: string,
     message: string,
+    /** For a refused booking: which rules it broke. */
+    public readonly issues: { field: string; code: string }[] = [],
   ) {
     super(message);
   }
@@ -31,7 +33,8 @@ export function createApiClient({ baseUrl, getToken, fetchImpl = fetch }: ApiCli
     const body = (await res.json().catch(() => null)) as unknown;
     if (!res.ok) {
       const err = (body as ApiErrorBody | null)?.error;
-      throw new ApiError(res.status, err?.code ?? 'http_error', err?.message ?? res.statusText);
+      const issues = (body as BookingIssueBody | null)?.issues ?? [];
+      throw new ApiError(res.status, err?.code ?? 'http_error', err?.message ?? res.statusText, issues);
     }
     return body as T;
   }
@@ -47,6 +50,10 @@ export function createApiClient({ baseUrl, getToken, fetchImpl = fetch }: ApiCli
     me: () => request<{ user: SessionUser }>('/me'),
     jobs: () => request<{ jobs: JobView[] }>('/jobs'),
     job: (id: string) => request<{ job: JobView }>(`/jobs/${encodeURIComponent(id)}`),
+    bookingOptions: () => request<BookingOptions>('/booking-options'),
+    bookings: () => request<{ bookings: BookingSummary[] }>('/bookings'),
+    createBooking: (input: BookingRequestInput) =>
+      request<{ booking: BookingSummary }>('/bookings', { method: 'POST', body: JSON.stringify(input) }),
   };
 }
 
