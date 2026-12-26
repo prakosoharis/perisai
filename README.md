@@ -115,7 +115,7 @@ Two kinds of build:
   ```
 - **development** (for building features): a dev client that loads the code from Metro on your Mac, so changes show up at once. Phone and Mac on the same Wi‑Fi.
 
-Code changes reach installed preview builds without a new build, through EAS Update (as long as no native module or native setting changed):
+Code changes reach installed preview builds without a new build, through EAS Update, as long as the native fingerprint is unchanged: no new native module, and no edit to `packages/config/expo.cjs`, `app.config.ts` or other native settings (EAS counts the config files themselves, even when the built app would be the same). Check before publishing with `npx eas-cli fingerprint:compare --build-id <id>`.
 
 ```bash
 npx eas-cli update --channel preview --message "what changed"   # in each app folder
