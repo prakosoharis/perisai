@@ -4,6 +4,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { useAuth } from './auth';
 import { Card } from './Card';
 import { Text } from './Text';
+import { isExpoGo } from './runtime';
 import { colors } from './tokens';
 import { useLive } from './useLive';
 
@@ -31,6 +32,11 @@ export function ConnectionCard({ apiUrl }: { apiUrl: string }) {
       <Text variant="caption" muted>
         {`${Constants.expoConfig?.name ?? ''} ${Constants.expoConfig?.version ?? ''} · ${Platform.OS} ${String(Platform.Version)}`}
       </Text>
+      {isExpoGo ? (
+        <Text variant="caption" color={colors.brass}>
+          {t('system.expoGo')}
+        </Text>
+      ) : null}
     </Card>
   );
 }

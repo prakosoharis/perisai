@@ -15,6 +15,12 @@ function loadRootEnv() {
 /**
  * @param {{ app: 'client' | 'crew', owner?: string, projectId?: string, plugins?: any[], ios?: object, android?: object }} opts
  */
+/** Runtime version the Expo Go app accepts, e.g. "exposdk:58.0.0" for SDK 58. */
+function expoGoRuntime() {
+  const expoPkg = require(require.resolve('expo/package.json', { paths: [process.cwd()] }));
+  return `exposdk:${expoPkg.version.split('.')[0]}.0.0`;
+}
+
 function makeExpoConfig(opts) {
   loadRootEnv();
   const id = brand.apps[opts.app];
@@ -54,7 +60,9 @@ function makeExpoConfig(opts) {
       ...(opts.plugins || []),
     ],
     experiments: { typedRoutes: false },
-    runtimeVersion: { policy: 'fingerprint' },
+    // Builds use a fingerprint of the native code. Updates meant for the Expo Go app
+    // (EXPO_GO_UPDATE=1, see README) must carry Expo Go's own runtime instead.
+    runtimeVersion: process.env.EXPO_GO_UPDATE === '1' ? expoGoRuntime() : { policy: 'fingerprint' },
     ...(projectId ? { updates: { url: `https://u.expo.dev/${projectId}` } } : {}),
     extra: {
       apiUrl: process.env.EXPO_PUBLIC_API_URL || '',

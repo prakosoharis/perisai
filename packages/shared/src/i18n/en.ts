@@ -56,6 +56,7 @@ export const en = {
     apiStatus: 'Server',
     apiOk: 'Connected',
     apiDown: 'Not reachable',
+    expoGo: 'Running in Expo Go: background location and push notifications are off.',
   },
 } as const;
 
