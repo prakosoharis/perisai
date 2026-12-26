@@ -1,0 +1,20 @@
+# Files the Vercel CLI must not upload (it does not read .gitignore).
+.env
+.env.*
+!.env.example
+.data
+node_modules
+.turbo
+**/.next
+**/.expo
+apps/*/ios
+apps/*/android
+apps/*/dist
+*.pem
+*.p8
+*.p12
+*.keystore
+*.jks
+*.mobileprovision
+google-services*.json
+GoogleService-Info*.plist

@@ -71,16 +71,30 @@ Tests run against an in-memory Postgres (PGlite), so they need no network, Docke
 
 ## Deploy the API and dashboard (Vercel + Neon)
 
-1. Create a Neon project in **AWS Asia Pacific (Singapore)**.
-2. Create a Vercel project from this repo with **Root Directory** `apps/ops`. Vercel detects pnpm and Next.js. `apps/ops/vercel.json` pins functions to Singapore (`sin1`).
-3. In Vercel, set `DATABASE_URL` (Neon pooled), `AUTH_SECRET` and `DEMO_PASSWORD` for Production and Preview.
-4. From your Mac, with the Neon **direct** connection string in `NEON_DATABASE_URL` in `.env`:
-   ```bash
-   pnpm db:migrate:neon
-   pnpm db:seed:neon
-   ```
-   Both print the target host first. `db:seed:neon` resets the demo on Neon.
-5. Check `https://<your-app>.vercel.app/api/v1/health` returns `{"ok":true,…}`.
+Live: https://perisai-rho-lime.vercel.app (health check: `/api/v1/health`).
+
+How the project is set up:
+
+- **Neon** project in AWS Asia Pacific (Singapore), Postgres 18.
+- **Vercel** project `perisai` with **Root Directory** `apps/ops`, Node 26.x, functions in Singapore (`sin1`, set in the project settings; `apps/ops/vercel.json` says the same for Git deploys).
+- Environment variables (Production and Preview): `DATABASE_URL` (Neon **pooled**, host ends in `-pooler`), `DATABASE_URL_UNPOOLED` (Neon direct), `AUTH_SECRET` (its own value, not the local one), `DEMO_PASSWORD`, and `ENABLE_EXPERIMENTAL_COREPACK=1` so Vercel uses the pnpm version in `package.json`.
+
+Deploy from the repo root (the root is linked to the project in `.vercel/`):
+
+```bash
+npx vercel deploy --prod
+```
+
+`.vercelignore` keeps `.env` and other local files out of the upload; the CLI does not read `.gitignore`.
+
+Database changes go to Neon from your Mac, with the Neon **direct** connection string in `NEON_DATABASE_URL` in `.env`:
+
+```bash
+pnpm db:migrate:neon
+pnpm db:seed:neon
+```
+
+Both print the target host first. `db:seed:neon` resets the demo on Neon; run it on the morning of a demo, because the seed places every job relative to today.
 
 ## Mobile apps (Expo / EAS)
 
