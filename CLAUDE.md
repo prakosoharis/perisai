@@ -2,6 +2,11 @@
 
 Read `SPEC.md` first. It holds every product decision. If something in this file and SPEC.md disagree, SPEC.md wins on product behaviour; this file wins on how to build.
 
+## Language
+
+- Always answer and explain to the owner in Bahasa Indonesia (chat replies, summaries, questions, run instructions and checklists).
+- Keep everything that goes into the repo or the apps in English: code, comments, identifiers, commit messages, docs in the repo, and all text shown in the apps and the dashboard.
+
 ## Goal
 
 A working demo of a mature system: two mobile apps on real phones and a web dashboard on a laptop, sharing one live backend. Shown to a potential business partner. Sample data only. Quality bar: it must feel like a finished product on iOS and Android, and the live flow in SPEC.md section 8 must work end to end.
