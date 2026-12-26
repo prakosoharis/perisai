@@ -1,0 +1,103 @@
+# Perisai demo
+
+A demo of a premium driver and security service in Kuala Lumpur: a client app, a crew app and an ops dashboard sharing one live backend. **Sample data only.** It must not be used with real clients before a partnership deal and a production security review.
+
+Read in this order:
+
+1. [`SPEC.md`](SPEC.md): what the product does and every business rule.
+2. [`CLAUDE.md`](CLAUDE.md): stack, structure, non-negotiables and milestones.
+3. [`design/`](design/): screenshots and mockup source for every screen.
+4. [`docs/decisions.md`](docs/decisions.md): answers to open questions and choices made while building.
+
+## Structure
+
+| Path | What |
+|---|---|
+| `apps/ops` | Next.js dashboard (Perisai Ops) and the API at `/api/v1` for both phones |
+| `apps/client` | Perisai client app (Expo) |
+| `apps/crew` | Perisai Crew app (Expo) |
+| `packages/db` | Drizzle schema, SQL migrations, demo seed |
+| `packages/rules` | Access rules (who sees what, route unlock at T-2h), with unit tests |
+| `packages/shared` | Types, API client, formatting (RM, Kuala Lumpur time), UI strings |
+| `packages/ui` | React Native components, design tokens, sign-in, polling hook |
+| `packages/config` | Brand config (`brand.json`) and the shared Expo app config |
+
+## Requirements
+
+- Node 22.13 or later (built with Node 26)
+- pnpm 12: `npm install -g pnpm`
+
+## Run it locally
+
+```bash
+pnpm install
+cp .env.example .env    # then set AUTH_SECRET and DEMO_PASSWORD
+pnpm db:migrate
+pnpm db:seed
+pnpm dev:ops            # http://localhost:3000
+```
+
+With the default `DATABASE_URL=pglite://../../.data/pglite` this runs on an in-process Postgres stored in `.data/`, so no Neon account is needed for local work. Stop the dashboard before running `db:migrate` or `db:seed` against PGlite (only one process can open it).
+
+Run `pnpm db:seed` again at any time to restore the demo day. It places every job relative to today in Kuala Lumpur, and the statuses show the day as the design does, around 14:20.
+
+## Demo accounts
+
+Every account uses the password in `DEMO_PASSWORD`.
+
+| App | Email | Who |
+|---|---|---|
+| Ops dashboard | `aisyah@perisai.example` | Aisyah, ops lead |
+| Client app | `sofia@perisai.example` | Sofia A. (booking J-0509) |
+| Crew app | `hafiz@perisai.example` | Hafiz R. (J-0509, today 10:00 to 15:00) |
+| Crew app | `daniel@perisai.example` | Daniel T. (J-0518, tonight) |
+| Crew app | `nurul@perisai.example` | Nurul A. (school runs with children) |
+| Crew app | `faizal@perisai.example` | Faizal A. (J-0520, tomorrow, route still locked) |
+
+Every other seeded person also has `<firstname>@perisai.example`; the dashboard's Settings page lists them all. An account only signs in to its own app.
+
+## Tests
+
+```bash
+pnpm typecheck
+pnpm test
+```
+
+Tests run against an in-memory Postgres (PGlite), so they need no network or database. The API tests cover sign-in, role scoping, blocked access with logging, the T-2h route unlock, children's details, hidden client names and phone masking.
+
+## Deploy the API and dashboard (Vercel + Neon)
+
+1. Create a Neon project in **AWS Asia Pacific (Singapore)**.
+2. Create a Vercel project from this repo with **Root Directory** `apps/ops`. Vercel detects pnpm and Next.js. `apps/ops/vercel.json` pins functions to Singapore (`sin1`).
+3. In Vercel, set `DATABASE_URL` (Neon pooled), `AUTH_SECRET` and `DEMO_PASSWORD` for Production and Preview.
+4. From your Mac, with `DATABASE_URL_UNPOOLED` and `DEMO_PASSWORD` in `.env` pointing at Neon:
+   ```bash
+   pnpm db:migrate
+   pnpm db:seed
+   ```
+5. Check `https://<your-app>.vercel.app/api/v1/health` returns `{"ok":true,…}`.
+
+## Mobile apps (Expo / EAS)
+
+Both apps use development builds (not Expo Go), because background location, push and maps need native code. All the native modules for later milestones are already in the first build, so milestones 2 to 7 should need no new builds (exceptions below).
+
+```bash
+npm install -g eas-cli
+eas login
+cd apps/client && eas init     # then put the project id into app.config.ts
+cd ../crew && eas init
+```
+
+- **iPhone:** register it once with `eas device:create` (open the link on the iPhone and install the profile), then turn on Settings > Privacy & Security > Developer Mode.
+- **Build:** `eas build --profile development --platform all` in each app folder. The first iOS build asks for your Apple ID. EAS creates the certificates and profiles.
+- **Run:** install the builds from the links EAS prints, start Metro with `pnpm dev:client` or `pnpm dev:crew` on the same Wi‑Fi, and open the app.
+- **API URL:** the apps read `EXPO_PUBLIC_API_URL` from `.env` (local Metro) or from the EAS environment (standalone builds).
+
+Settings that are baked into the native build, so changing them later means a new build:
+
+- `GOOGLE_MAPS_ANDROID_API_KEY`: Android maps (used from milestone 5)
+- `GOOGLE_SERVICES_JSON_CLIENT` / `GOOGLE_SERVICES_JSON_CREW`: path to each app's Firebase `google-services.json`, for Android push (milestone 6)
+
+## Branding
+
+Edit `packages/config/brand.json`: company name, wordmark, logo path, colours, licence text, currency, sample rates. App icons are in `apps/*/assets/` (placeholders until milestone 8).

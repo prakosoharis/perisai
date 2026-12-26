@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Client app - trip complete and invoice</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#D2A657}a:hover{color:#E6C17E}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0E1620; color: #F2EFE8; display: flex; flex-direction: column; gap: 14px; padding: 24px 20px 20px; font-family: Inter, system-ui, sans-serif; overflow: hidden">
+
+  <div style="display: flex; gap: 14px; align-items: center">
+    <div style="width: 48px; height: 48px; border-radius: 24px; background: #4CC38A; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0E1620" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 24px">Trip complete</h1>
+      <span style="font-size: 13px; color: #A9B3BF">Tue 30 Dec, 15:04. Your car is back home.</span>
+    </div>
+  </div>
+
+  <div style="background: #131D29; border: 1px solid #243243; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <span style="font-size: 14px; font-weight: 600">Car return report</span>
+      <span style="font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 6px; background: #163126; color: #4CC38A">No new marks</span>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+      <div style="height: 58px; border-radius: 8px; background: #1A2533; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+        <svg width="26" height="16" viewBox="0 0 26 16" fill="none" stroke="#A9B3BF" stroke-width="1.5" aria-hidden="true"><path d="M2 12h22M4 12l2-6h14l2 6M7 12v2M19 12v2"></path></svg>
+        <span style="font-size: 11px; color: #A9B3BF">Front</span>
+      </div>
+      <div style="height: 58px; border-radius: 8px; background: #1A2533; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+        <svg width="26" height="16" viewBox="0 0 26 16" fill="none" stroke="#A9B3BF" stroke-width="1.5" aria-hidden="true"><path d="M2 12h22M4 12l2-6h14l2 6M7 12v2M19 12v2"></path></svg>
+        <span style="font-size: 11px; color: #A9B3BF">Rear</span>
+      </div>
+      <div style="height: 58px; border-radius: 8px; background: #1A2533; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+        <svg width="26" height="16" viewBox="0 0 26 16" fill="none" stroke="#A9B3BF" stroke-width="1.5" aria-hidden="true"><path d="M1 11h24M3 11l3-5h9l4 5M7 11v2M20 11v2"></path></svg>
+        <span style="font-size: 11px; color: #A9B3BF">Left</span>
+      </div>
+      <div style="height: 58px; border-radius: 8px; background: #1A2533; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+        <svg width="26" height="16" viewBox="0 0 26 16" fill="none" stroke="#A9B3BF" stroke-width="1.5" aria-hidden="true"><path d="M1 11h24M7 11l4-5h9l3 5M6 11v2M19 11v2"></path></svg>
+        <span style="font-size: 11px; color: #A9B3BF">Right</span>
+      </div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 11px; color: #A9B3BF">Fuel</span>
+        <span style="font-size: 13px; font-weight: 600">Full to 3/4</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 11px; color: #A9B3BF">Distance</span>
+        <span style="font-size: 13px; font-weight: 600">38 km</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 11px; color: #A9B3BF">Keys handed</span>
+        <span style="font-size: 13px; font-weight: 600">15:02</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="background: #131D29; border: 1px solid #243243; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 14px; font-weight: 600">Invoice INV-1230-021</span>
+        <span style="font-size: 12px; color: #A9B3BF">Emailed to you and your finance team</span>
+      </div>
+      <span style="font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 6px; background: #2B2413; color: #D2A657">Unpaid</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px">
+      <div style="display: flex; justify-content: space-between"><span style="color: #A9B3BF">Private driver, 5 h x RM 80</span><span>RM 400.00</span></div>
+      <div style="display: flex; justify-content: space-between"><span style="color: #A9B3BF">Parking at 3 stops, receipts attached</span><span>RM 24.00</span></div>
+      <div style="display: flex; justify-content: space-between; padding-top: 8px; border-top: 1px solid #243243; font-weight: 700; font-size: 15px"><span>Total</span><span>RM 424.00</span></div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+      <button style="height: 44px; border-radius: 12px; border: 1px solid #243243; background: #0E1620; color: #F2EFE8; font-size: 13px; font-weight: 600; cursor: pointer">Download PDF</button>
+      <button onClick="{{pay}}" style="height: 44px; border-radius: 12px; border: none; background: {{payBg}}; color: #0E1620; font-size: 13px; font-weight: 700; cursor: pointer">{{payLabel}}</button>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <span style="font-size: 14px; font-weight: 600">How was Hafiz today?</span>
+    <div style="display: flex; gap: 2px">
+      <sc-for list="{{stars}}" as="st" hint-placeholder-count="5">
+        <button onClick="{{st.pick}}" aria-label="{{st.label}}" style="width: 44px; height: 44px; border: none; background: transparent; cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="{{st.fill}}" stroke="#D2A657" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6l6.1 0.9l-4.4 4.3l1 6.1L12 17l-5.4 2.9l1-6.1L3.2 9.5l6.1-0.9z"></path></svg>
+        </button>
+      </sc-for>
+    </div>
+    <button onClick="{{togglePref}}" aria-pressed="{{prefPressed}}" style="display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #243243; background: #131D29; color: #F2EFE8; font-size: 13px; cursor: pointer">
+      <span>Save Hafiz as my preferred driver</span>
+      <span style="width: 40px; height: 22px; border-radius: 11px; background: {{prefTrack}}; display: flex; align-items: center; justify-content: {{prefAlign}}; padding: 0 3px; box-sizing: border-box">
+        <span style="width: 16px; height: 16px; border-radius: 8px; background: #F2EFE8"></span>
+      </span>
+    </button>
+  </div>
+
+  <a href="Main.dc.html" style="margin-top: auto; height: 48px; border-radius: 12px; border: 1px solid #D2A657; color: #D2A657; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; text-decoration: none">Book again</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { rating: 0, pref: true, paid: false };
+  }
+  renderVals() {
+    const r = this.state.rating;
+    const stars = [1, 2, 3, 4, 5].map((n) => ({
+      fill: n <= r ? '#D2A657' : 'none',
+      label: 'Rate ' + n + ' of 5',
+      pick: () => this.setState({ rating: n })
+    }));
+    const pref = this.state.pref;
+    const paid = this.state.paid;
+    return {
+      stars,
+      togglePref: () => this.setState({ pref: !pref }),
+      prefPressed: pref ? 'true' : 'false',
+      prefTrack: pref ? '#4CC38A' : '#2E3D50',
+      prefAlign: pref ? 'flex-end' : 'flex-start',
+      pay: () => this.setState({ paid: true }),
+      payLabel: paid ? 'Paid, thank you' : 'Pay with FPX',
+      payBg: paid ? '#4CC38A' : '#D2A657'
+    };
+  }
+}
+</script>
+</body>
+</html>

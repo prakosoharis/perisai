@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Admin dashboard - tonight</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#8A6420}a:hover{color:#5E4313}
+button{font-family:inherit}
+.jobs{border-collapse:separate;border-spacing:0;overflow:clip}
+.jobs tbody tr:last-child td,.jobs tbody tr:last-child th{border-bottom:none}
+</style>
+</helmet>
+<div style="min-height: 1420px; display: flex; flex-wrap: wrap; background: #F5F3EF; color: #121A23; font-family: Inter, system-ui, sans-serif">
+
+  <nav aria-label="Main" style="flex: 1 1 220px; background: #0E1620; color: #F2EFE8; padding: 24px 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+    <div style="display: flex; align-items: center; gap: 8px; padding: 0 6px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#D2A657" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9c-4.5-1-8-4-8-9V6z"></path></svg>
+      <span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 16px; letter-spacing: 0.14em">PERISAI</span>
+      <span style="font-size: 11px; color: #A9B3BF; margin-left: 2px">Ops</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <a href="#" aria-current="page" style="display: flex; align-items: center; height: 44px; padding: 0 12px; border-radius: 10px; background: #1A2533; color: #F2EFE8; font-size: 14px; font-weight: 600; text-decoration: none">Today</a>
+      <a href="#" style="display: flex; align-items: center; height: 44px; padding: 0 12px; border-radius: 10px; color: #A9B3BF; font-size: 14px; text-decoration: none">Bookings</a>
+      <a href="#" style="display: flex; align-items: center; height: 44px; padding: 0 12px; border-radius: 10px; color: #A9B3BF; font-size: 14px; text-decoration: none">Officers</a>
+      <a href="#" style="display: flex; align-items: center; height: 44px; padding: 0 12px; border-radius: 10px; color: #A9B3BF; font-size: 14px; text-decoration: none">Clients</a>
+      <a href="#" style="display: flex; align-items: center; height: 44px; padding: 0 12px; border-radius: 10px; color: #A9B3BF; font-size: 14px; text-decoration: none">Invoices and payroll</a>
+      <a href="#" style="display: flex; align-items: center; height: 44px; padding: 0 12px; border-radius: 10px; color: #A9B3BF; font-size: 14px; text-decoration: none">Reports</a>
+      <a href="#" style="display: flex; align-items: center; height: 44px; padding: 0 12px; border-radius: 10px; color: #A9B3BF; font-size: 14px; text-decoration: none">Security and audit</a>
+    </div>
+    <div style="margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 0 6px">
+      <span style="width: 36px; height: 36px; border-radius: 18px; background: #D2A657; color: #0E1620; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">AY</span>
+      <span style="display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 600">Aisyah</span><span style="font-size: 12px; color: #A9B3BF">Ops lead</span></span>
+    </div>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px">
+
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 30px">Today</h1>
+        <span style="font-size: 14px; color: #5B6672">Tue 30 Dec, 14:20, Kuala Lumpur</span>
+      </div>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap">
+        <button style="height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #D9D3C8; background: #FFFFFF; color: #121A23; font-size: 14px; font-weight: 600; cursor: pointer">Export report</button>
+        <button style="height: 44px; padding: 0 18px; border-radius: 10px; border: none; background: #D2A657; color: #121A23; font-size: 14px; font-weight: 700; cursor: pointer">+ New booking</button>
+      </div>
+    </div>
+
+    <sc-if value="{{sosOpen}}" hint-placeholder-val="{{ true }}">
+      <div role="alert" style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 14px; background: #FCEBEA; border: 1px solid #F2B8B5">
+        <span style="width: 40px; height: 40px; border-radius: 20px; background: #B3261E; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0">SOS</span>
+        <div style="flex: 1 1 280px; display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 15px; font-weight: 700; color: #8C1D18">SOS from Kumar S., Secure escort J-0512</span>
+          <span style="font-size: 13px; color: #5B2420">Jalan Tun Razak, 14:18. Live location and audio are being shared with Ops.</span>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <button style="height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #E59C97; background: #FFFFFF; color: #8C1D18; font-size: 13px; font-weight: 600; cursor: pointer">Open live location</button>
+          <button style="height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #E59C97; background: #FFFFFF; color: #8C1D18; font-size: 13px; font-weight: 600; cursor: pointer">Call officer</button>
+          <button onClick="{{acknowledge}}" style="height: 44px; padding: 0 16px; border-radius: 10px; border: none; background: #B3261E; color: #FFFFFF; font-size: 13px; font-weight: 700; cursor: pointer">Acknowledge and send backup</button>
+        </div>
+      </div>
+    </sc-if>
+    <sc-if value="{{sosAck}}" hint-placeholder-val="{{ false }}">
+      <div role="status" style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; background: #FFFFFF; border: 1px solid #E3DED5">
+        <span style="width: 10px; height: 10px; border-radius: 5px; background: #1D7A4B; flex-shrink: 0"></span>
+        <span style="font-size: 14px"><strong>SOS acknowledged</strong> by Aisyah at 14:19. Backup team of 2 is 6 min away from Kumar S.</span>
+      </div>
+    </sc-if>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 14px">
+      <div style="flex: 1 1 200px; background: #FFFFFF; border: 1px solid #E3DED5; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 13px; color: #5B6672">Active jobs</span>
+        <span style="font-family: 'Space Grotesk', sans-serif; font-size: 30px; font-weight: 600">3</span>
+        <span style="font-size: 12px; color: #5B6672">8 jobs today across 3 services</span>
+      </div>
+      <div style="flex: 1 1 200px; background: #FFFFFF; border: 1px solid #E3DED5; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 13px; color: #5B6672">Officers on duty</span>
+        <span style="font-family: 'Space Grotesk', sans-serif; font-size: 30px; font-weight: 600">11 <span style="font-size: 16px; color: #5B6672; font-weight: 500">of 18</span></span>
+        <span style="font-size: 12px; color: #5B6672">7 available on call</span>
+      </div>
+      <div style="flex: 1 1 200px; background: #FFFFFF; border: 1px solid #E3DED5; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 13px; color: #5B6672">Waiting for an officer</span>
+        <span style="font-family: 'Space Grotesk', sans-serif; font-size: 30px; font-weight: 600; color: {{waitColor}}">{{waitCount}}</span>
+        <span style="font-size: 12px; color: #5B6672">{{waitNote}}</span>
+      </div>
+      <div style="flex: 1 1 200px; background: #FFFFFF; border: 1px solid #E3DED5; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 13px; color: #5B6672">Revenue today</span>
+        <span style="font-family: 'Space Grotesk', sans-serif; font-size: 30px; font-weight: 600">RM 7,180</span>
+        <span style="font-size: 12px; color: #1D7A4B">4 invoices sent automatically</span>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch">
+      <section style="flex: 2 1 520px; min-width: 0; background: #FFFFFF; border: 1px solid #E3DED5; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Live map</h2>
+          <span style="font-size: 12px; color: #5B6672">Updated every 5 s</span>
+        </div>
+        <svg viewBox="0 0 640 340" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Map of Kuala Lumpur with officer positions" style="width: 100%; height: 340px; display: block; border-radius: 10px">
+          <rect width="640" height="340" fill="#ECE8E0"></rect>
+          <rect x="400" y="40" width="150" height="90" rx="12" fill="#D8E4D2"></rect>
+          <rect x="60" y="220" width="120" height="80" rx="12" fill="#D8E4D2"></rect>
+          <path d="M-10 300 C120 260 220 280 320 210 C400 160 500 190 650 120" stroke="#C9DAE4" stroke-width="16" fill="none"></path>
+          <path d="M-10 110 L650 160" stroke="#FFFFFF" stroke-width="14"></path>
+          <path d="M200 -10 L250 350" stroke="#FFFFFF" stroke-width="14"></path>
+          <path d="M-10 200 L650 180" stroke="#FFFFFF" stroke-width="8"></path>
+          <path d="M470 -10 L430 350" stroke="#FFFFFF" stroke-width="10"></path>
+          <path d="M90 -10 L120 350" stroke="#FFFFFF" stroke-width="5"></path>
+          <path d="M340 -10 L360 350" stroke="#FFFFFF" stroke-width="5"></path>
+          <path d="M560 -10 L590 350" stroke="#FFFFFF" stroke-width="5"></path>
+          <circle cx="455" cy="150" r="26" fill="none" stroke="#B3261E" stroke-opacity="0.4" stroke-width="3"></circle>
+          <circle cx="455" cy="150" r="16" fill="#B3261E"></circle>
+          <text x="455" y="154.5" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF" font-family="Inter, sans-serif">KS</text>
+          <circle cx="300" cy="168" r="16" fill="#1D7A4B"></circle>
+          <text x="300" y="172.5" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF" font-family="Inter, sans-serif">HR</text>
+          <circle cx="170" cy="96" r="16" fill="#1D7A4B"></circle>
+          <text x="170" y="100.5" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF" font-family="Inter, sans-serif">RL</text>
+          <circle cx="540" cy="250" r="14" fill="#5B6672"></circle>
+          <text x="540" y="254.5" text-anchor="middle" font-size="10" font-weight="700" fill="#FFFFFF" font-family="Inter, sans-serif">NA</text>
+          <circle cx="80" cy="170" r="14" fill="#5B6672"></circle>
+          <text x="80" y="174.5" text-anchor="middle" font-size="10" font-weight="700" fill="#FFFFFF" font-family="Inter, sans-serif">DT</text>
+          <circle cx="390" cy="280" r="14" fill="#5B6672"></circle>
+          <text x="390" y="284.5" text-anchor="middle" font-size="10" font-weight="700" fill="#FFFFFF" font-family="Inter, sans-serif">AM</text>
+          <circle cx="600" cy="60" r="14" fill="#5B6672"></circle>
+          <text x="600" y="64.5" text-anchor="middle" font-size="10" font-weight="700" fill="#FFFFFF" font-family="Inter, sans-serif">SN</text>
+          <text x="486" y="210" font-size="11" font-weight="600" fill="#8C1D18" stroke="#ECE8E0" stroke-width="4" paint-order="stroke" font-family="Inter, sans-serif">Jalan Tun Razak</text>
+          <text x="262" y="230" font-size="11" fill="#3B4450" stroke="#ECE8E0" stroke-width="4" paint-order="stroke" font-family="Inter, sans-serif">Bukit Bintang</text>
+        </svg>
+        <div style="display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: #3B4450">
+          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 5px; background: #1D7A4B"></span>On a job</span>
+          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 5px; background: #B3261E"></span>SOS</span>
+          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 5px; background: #5B6672"></span>Available</span>
+        </div>
+      </section>
+
+      <section style="flex: 1 1 340px; min-width: 0; background: #FFFFFF; border: 1px solid #E3DED5; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Needs an officer</h2>
+          <span style="font-size: 12px; color: #5B6672">J-0516</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 10px; background: #F5F3EF">
+          <span style="font-size: 14px; font-weight: 600">Private driver, single trip, today 16:30</span>
+          <span style="font-size: 13px; color: #3B4450">KLIA arrivals to Bangsar, 2 guests from Shanghai</span>
+          <span style="font-size: 13px; color: #3B4450">Tan Holdings, corporate account</span>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px">
+            <span style="font-size: 12px; padding: 3px 8px; border-radius: 6px; background: #FFFFFF; border: 1px solid #E3DED5">Mandarin</span>
+            <span style="font-size: 12px; padding: 3px 8px; border-radius: 6px; background: #FFFFFF; border: 1px solid #E3DED5">Formal suit</span>
+            <span style="font-size: 12px; padding: 3px 8px; border-radius: 6px; background: #FFFFFF; border: 1px solid #E3DED5">Name sign at arrivals</span>
+          </div>
+        </div>
+        <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #5B6672">Best matches</span>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{officers}}" as="o" hint-placeholder-count="3">
+            <div style="display: flex; align-items: center; gap: 12px">
+              <span style="width: 40px; height: 40px; border-radius: 20px; background: #0E1620; color: #F2EFE8; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex-shrink: 0">{{o.initials}}</span>
+              <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+                <span style="font-size: 14px; font-weight: 600">{{o.name}} <span style="font-size: 12px; font-weight: 700; color: #8A6420; margin-left: 4px">{{o.match}} match</span></span>
+                <span style="font-size: 12px; color: #5B6672">{{o.why}}</span>
+              </div>
+              <button onClick="{{o.assign}}" style="height: 44px; min-width: 92px; padding: 0 12px; border-radius: 10px; border: 1px solid {{o.btnBorder}}; background: {{o.btnBg}}; color: {{o.btnColor}}; font-size: 13px; font-weight: 700; cursor: pointer">{{o.btnLabel}}</button>
+            </div>
+          </sc-for>
+        </div>
+        <span style="font-size: 12px; color: #5B6672; margin-top: auto">Matched on language, dress code, distance and rest hours since last shift.</span>
+      </section>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch">
+      <section style="flex: 2 1 560px; min-width: 0; background: #FFFFFF; border: 1px solid #E3DED5; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">All jobs today</h2>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap">
+            <span style="font-size: 12px; padding: 6px 10px; border-radius: 999px; background: #0E1620; color: #F2EFE8">All 7</span>
+            <span style="font-size: 12px; padding: 6px 10px; border-radius: 999px; border: 1px solid #E3DED5">Live 3</span>
+            <span style="font-size: 12px; padding: 6px 10px; border-radius: 999px; border: 1px solid #E3DED5">SOS 1</span>
+            <span style="font-size: 12px; padding: 6px 10px; border-radius: 999px; border: 1px solid #E3DED5">Upcoming 3</span>
+          </div>
+        </div>
+        <div style="overflow-x: auto">
+          <table class="jobs" style="width: 100%; min-width: 620px; font-size: 13px; border: 1px solid #E3DED5; border-radius: 10px">
+            <thead>
+              <tr>
+                <th scope="col" style="width: 11%; text-align: left; padding: 10px 12px; font-size: 12px; font-weight: 600; color: #5B6672; background: #F5F3EF; border-bottom: 1px solid #E3DED5">Time</th>
+                <th scope="col" style="width: 27%; text-align: left; padding: 10px 12px; font-size: 12px; font-weight: 600; color: #5B6672; background: #F5F3EF; border-bottom: 1px solid #E3DED5">Job</th>
+                <th scope="col" style="width: 21%; text-align: left; padding: 10px 12px; font-size: 12px; font-weight: 600; color: #5B6672; background: #F5F3EF; border-bottom: 1px solid #E3DED5">Client</th>
+                <th scope="col" style="width: 23%; text-align: left; padding: 10px 12px; font-size: 12px; font-weight: 600; color: #5B6672; background: #F5F3EF; border-bottom: 1px solid #E3DED5">Officer</th>
+                <th scope="col" style="width: 18%; text-align: left; padding: 10px 12px; font-size: 12px; font-weight: 600; color: #5B6672; background: #F5F3EF; border-bottom: 1px solid #E3DED5">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3; color: #5B6672">14:00</td>
+                <th scope="row" style="padding: 12px; border-bottom: 1px solid #EEEAE3; text-align: left; font-weight: 600"><span style="display: block">Secure escort</span><span style="display: block; font-size: 12px; font-weight: 400; color: #5B6672">J-0512, single trip</span></th>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3">Hidden, valuables</td>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3">Kumar S.</td>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3"><span style="white-space: nowrap; font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 6px; background: {{sosChipBg}}; color: {{sosChipColor}}">{{sosChip}}</span></td>
+              </tr>
+              <tr>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3; color: #5B6672">10:00</td>
+                <th scope="row" style="padding: 12px; border-bottom: 1px solid #EEEAE3; text-align: left; font-weight: 600"><span style="display: block">Private driver</span><span style="display: block; font-size: 12px; font-weight: 400; color: #5B6672">J-0509, by the hour</span></th>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3">Sofia A.</td>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3">Hafiz R.</td>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3"><span style="white-space: nowrap; font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 6px; background: #E5F2EA; color: #1D7A4B">On duty</span></td>
+              </tr>
+              <tr>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3; color: #5B6672">11:00</td>
+                <th scope="row" style="padding: 12px; border-bottom: 1px solid #EEEAE3; text-align: left; font-weight: 600"><span style="display: block">Close protection</span><span style="display: block; font-size: 12px; font-weight: 400; color: #5B6672">J-0507, by the hour</span></th>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3">VIP-07, name hidden</td>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3">Rahman K., Lee W.</td>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3"><span style="white-space: nowrap; font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 6px; background: #E5F2EA; color: #1D7A4B">On duty</span></td>
+              </tr>
+              <tr>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3; color: #5B6672">13:30</td>
+                <th scope="row" style="padding: 12px; border-bottom: 1px solid #EEEAE3; text-align: left; font-weight: 600"><span style="display: block">Private driver</span><span style="display: block; font-size: 12px; font-weight: 400; color: #5B6672">J-0501, repeat, weekdays</span></th>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3">Lim family, 2 children</td>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3">Nurul A.</td>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3"><span style="white-space: nowrap; font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 6px; background: #F5F3EF; color: #5B6672">Done, kids home</span></td>
+              </tr>
+              <tr>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3; color: #5B6672">16:30</td>
+                <th scope="row" style="padding: 12px; border-bottom: 1px solid #EEEAE3; text-align: left; font-weight: 600"><span style="display: block">Private driver</span><span style="display: block; font-size: 12px; font-weight: 400; color: #5B6672">J-0516, single trip</span></th>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3">Tan Holdings</td>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3">{{assignedName}}</td>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3"><span style="white-space: nowrap; font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 6px; background: {{j16Bg}}; color: {{j16Color}}">{{j16Status}}</span></td>
+              </tr>
+              <tr>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3; color: #5B6672">21:00</td>
+                <th scope="row" style="padding: 12px; border-bottom: 1px solid #EEEAE3; text-align: left; font-weight: 600"><span style="display: block">Private driver</span><span style="display: block; font-size: 12px; font-weight: 400; color: #5B6672">J-0518, by the hour</span></th>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3">Daniel L.</td>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3">Daniel T.</td>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3"><span style="white-space: nowrap; font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 6px; background: #EEF0F3; color: #3B4450">Scheduled</span></td>
+              </tr>
+              <tr>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3; color: #5B6672">Wed 06:00</td>
+                <th scope="row" style="padding: 12px; border-bottom: 1px solid #EEEAE3; text-align: left; font-weight: 600"><span style="display: block">Secure escort</span><span style="display: block; font-size: 12px; font-weight: 400; color: #5B6672">J-0520, by the hour</span></th>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3">Pahang site, 3 guests</td>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3">Faizal A., Ravi K.</td>
+                <td style="padding: 12px; border-bottom: 1px solid #EEEAE3"><span style="white-space: nowrap; font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 6px; background: #EEF0F3; color: #3B4450">Scheduled</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section style="flex: 1 1 320px; min-width: 0; background: #0E1620; color: #F2EFE8; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 600">Client data protection</h2>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; gap: 10px; align-items: flex-start">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D2A657" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; margin-top: 1px"><path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3"></path></svg>
+            <span style="font-size: 13px; line-height: 1.4">VIP routes unlock for officers only 2 hours before the job starts</span>
+          </div>
+          <div style="display: flex; gap: 10px; align-items: flex-start">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D2A657" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; margin-top: 1px"><path d="M3 12s3.5-6 9-6s9 6 9 6s-3.5 6-9 6s-9-6-9-6zM4 4l16 16"></path></svg>
+            <span style="font-size: 13px; line-height: 1.4">Client names hidden on 2 jobs today, phone numbers masked both ways</span>
+          </div>
+          <div style="display: flex; gap: 10px; align-items: flex-start">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D2A657" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; margin-top: 1px"><path d="M5 4h14v16H5zM9 8h6M9 12h6M9 16h3"></path></svg>
+            <span style="font-size: 13px; line-height: 1.4">Rides with children: their names and school shown only to their own driver</span>
+          </div>
+        </div>
+        <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #A9B3BF">Access log</span>
+        <div style="display: flex; flex-direction: column">
+          <div style="display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid #243243; font-size: 13px">
+            <span style="color: #A9B3BF; width: 40px; flex-shrink: 0">14:12</span>
+            <span>Aisyah downloaded invoice INV-1230-018</span>
+          </div>
+          <div style="display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid #243243; font-size: 13px">
+            <span style="color: #A9B3BF; width: 40px; flex-shrink: 0">13:40</span>
+            <span style="color: #F28B82">Blocked: Daniel T. tried to open J-0501, not his job</span>
+          </div>
+          <div style="display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid #243243; font-size: 13px">
+            <span style="color: #A9B3BF; width: 40px; flex-shrink: 0">13:31</span>
+            <span>Lim family watched the school pickup live, J-0501</span>
+          </div>
+          <div style="display: flex; gap: 10px; padding: 9px 0; font-size: 13px">
+            <span style="color: #A9B3BF; width: 40px; flex-shrink: 0">08:00</span>
+            <span>Route for J-0509 unlocked for Hafiz R., 2 h before start</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1420}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { ack: false, assigned: null };
+  }
+  renderVals() {
+    const ack = this.state.ack;
+    const assigned = this.state.assigned;
+    const list = [
+      { id: 'dt', initials: 'DT', name: 'Daniel T.', match: '96%', why: 'Mandarin, free 15:00 to 20:00, 6 km away' },
+      { id: 'sn', initials: 'SN', name: 'Siti N.', match: '88%', why: 'Mandarin, airport meet and greet, 11 km away' },
+      { id: 'am', initials: 'AM', name: 'Azlan M.', match: '71%', why: 'No Mandarin, free all day, 3 km away' }
+    ];
+    const officers = list.map((o) => {
+      const isMe = assigned === o.id;
+      return {
+        ...o,
+        btnLabel: isMe ? 'Assigned' : 'Assign',
+        btnBg: isMe ? '#1D7A4B' : (assigned ? '#FFFFFF' : '#0E1620'),
+        btnColor: isMe ? '#FFFFFF' : (assigned ? '#5B6672' : '#FFFFFF'),
+        btnBorder: isMe ? '#1D7A4B' : (assigned ? '#E3DED5' : '#0E1620'),
+        assign: () => this.setState({ assigned: o.id })
+      };
+    });
+    const who = list.find((o) => o.id === assigned);
+    return {
+      sosOpen: !ack,
+      sosAck: ack,
+      acknowledge: () => this.setState({ ack: true }),
+      sosChip: ack ? 'Backup sent' : 'SOS',
+      sosChipBg: ack ? '#FFF3DC' : '#B3261E',
+      sosChipColor: ack ? '#7A5410' : '#FFFFFF',
+      officers,
+      assignedName: who ? who.name : 'Not assigned',
+      j16Status: who ? 'Assigned' : 'Needs officer',
+      j16Bg: who ? '#E5F2EA' : '#FFF3DC',
+      j16Color: who ? '#1D7A4B' : '#7A5410',
+      waitCount: who ? '0' : '1',
+      waitColor: who ? '#1D7A4B' : '#8A6420',
+      waitNote: who ? 'All jobs covered' : 'Single trip today 16:30'
+    };
+  }
+}
+</script>
+</body>
+</html>

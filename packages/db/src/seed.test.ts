@@ -1,0 +1,79 @@
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createDb, type DbHandle } from './client';
+import { runMigrations } from './migrate';
+import { verifyPassword } from './password';
+import * as s from './schema';
+import { demoEmail, seedDemo, stableId } from './seed';
+
+const now = new Date('2026-12-30T06:20:00Z'); // 14:20 in Kuala Lumpur, like the design
+let handle: DbHandle;
+
+beforeAll(async () => {
+  handle = createDb('pglite://memory');
+  await runMigrations(handle);
+  await seedDemo(handle.db, { now, password: 'test-password-1' });
+});
+
+afterAll(async () => {
+  await handle.close();
+});
+
+describe('demo seed', () => {
+  it('creates the roster the dashboard shows: 18 crew, 11 on duty', async () => {
+    const all = await handle.db.select().from(s.crewProfiles);
+    expect(all).toHaveLength(18);
+    expect(all.filter((c) => c.onDuty)).toHaveLength(11);
+  });
+
+  it('creates the dashboard jobs, one of them waiting for crew', async () => {
+    const all = await handle.db.select().from(s.jobs);
+    expect(all.map((j) => j.code).sort()).toEqual(
+      ['J-0500', 'J-0501', 'J-0503', 'J-0507', 'J-0509', 'J-0512', 'J-0516', 'J-0518', 'J-0520'].sort(),
+    );
+    expect(all.filter((j) => j.status === 'needs_crew').map((j) => j.code)).toEqual(['J-0516']);
+    expect(all.filter((j) => j.status === 'in_progress')).toHaveLength(3);
+  });
+
+  it('puts J-0509 today from 10:00 to 15:00 Kuala Lumpur time with Hafiz paid RM 175', async () => {
+    const [job] = await handle.db.select().from(s.jobs).where(eq(s.jobs.code, 'J-0509'));
+    expect(job!.startsAt.toISOString()).toBe('2026-12-30T02:00:00.000Z');
+    expect(job!.endsAt.toISOString()).toBe('2026-12-30T07:00:00.000Z');
+    const [assignment] = await handle.db.select().from(s.jobCrew).where(eq(s.jobCrew.jobId, job!.id));
+    expect(assignment!.crewUserId).toBe(stableId('hafiz'));
+    expect(assignment!.pay).toBe(17_500);
+  });
+
+  it('seeds only access-log lines that are already in the past', async () => {
+    const lines = await handle.db.select().from(s.accessLog);
+    expect(lines.map((l) => l.summary)).toContain('Aisyah downloaded invoice INV-1230-018');
+    expect(lines.filter((l) => l.outcome === 'blocked')).toHaveLength(1);
+  });
+
+  it('stores only a password hash', async () => {
+    const [sofia] = await handle.db.select().from(s.users).where(eq(s.users.email, demoEmail('sofia')));
+    expect(sofia!.passwordHash).not.toContain('test-password-1');
+    expect(await verifyPassword('test-password-1', sofia!.passwordHash)).toBe(true);
+    expect(await verifyPassword('wrong', sofia!.passwordHash)).toBe(false);
+  });
+
+  it('can run again (Reset demo) and keeps user ids and sessions', async () => {
+    await handle.db.insert(s.sessions).values({
+      userId: stableId('sofia'),
+      tokenHash: 'abc',
+      app: 'client',
+      expiresAt: new Date(now.getTime() + 3_600_000),
+    });
+    await handle.db.insert(s.accessLog).values({ actorLabel: 'x', action: 'export', summary: 'extra' });
+
+    await seedDemo(handle.db, { now, password: 'test-password-1' });
+
+    expect(await handle.db.select().from(s.jobs)).toHaveLength(9);
+    expect((await handle.db.select().from(s.accessLog)).map((l) => l.summary)).not.toContain('extra');
+    expect(await handle.db.select().from(s.sessions)).toHaveLength(1);
+  });
+
+  it('refuses to seed without a proper password', async () => {
+    await expect(seedDemo(handle.db, { now, password: '' })).rejects.toThrow(/DEMO_PASSWORD/);
+  });
+});

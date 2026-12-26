@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Client app - book a service</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#D2A657}a:hover{color:#E6C17E}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0E1620; color: #F2EFE8; display: flex; flex-direction: column; gap: 14px; padding: 16px 20px 20px; font-family: Inter, system-ui, sans-serif; overflow: hidden">
+
+  <div style="display: flex; align-items: center; justify-content: space-between; height: 44px">
+    <div style="display: flex; align-items: center; gap: 8px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#D2A657" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9c-4.5-1-8-4-8-9V6z"></path></svg>
+      <span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 16px; letter-spacing: 0.14em">PERISAI</span>
+    </div>
+    <button aria-label="Account" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #243243; background: #131D29; color: #F2EFE8; font-size: 13px; font-weight: 600; cursor: pointer">SA</button>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 4px">
+    <p style="margin: 0; font-size: 13px; color: #A9B3BF">Hello, Sofia</p>
+    <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 26px; line-height: 1.15">How can we help today?</h1>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+      <sc-for list="{{services}}" as="s" hint-placeholder-count="3">
+        <button onClick="{{s.pick}}" aria-pressed="{{s.pressed}}" style="text-align: left; display: flex; flex-direction: column; gap: 8px; padding: 12px 10px; min-height: 80px; box-sizing: border-box; border-radius: 14px; border: 1.5px solid {{s.border}}; background: {{s.bg}}; color: #F2EFE8; cursor: pointer">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{s.iconColor}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{s.icon}}"></path></svg>
+          <span style="font-size: 13px; font-weight: 600; line-height: 1.25">{{s.title}}</span>
+        </button>
+      </sc-for>
+    </div>
+    <span style="font-size: 12px; color: #A9B3BF">{{serviceNote}}</span>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <span style="font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #A9B3BF">How do you need us?</span>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 12px; background: #131D29; border: 1px solid #243243">
+      <sc-for list="{{modes}}" as="m" hint-placeholder-count="3">
+        <button onClick="{{m.pick}}" aria-pressed="{{m.pressed}}" style="height: 40px; border-radius: 9px; border: none; background: {{m.bg}}; color: {{m.color}}; font-size: 13px; font-weight: 600; cursor: pointer">{{m.label}}</button>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <span style="font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #A9B3BF">Who is riding?</span>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px">
+      <sc-for list="{{riders}}" as="r" hint-placeholder-count="3">
+        <button onClick="{{r.pick}}" aria-pressed="{{r.pressed}}" style="height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid {{r.border}}; background: {{r.bg}}; color: {{r.color}}; font-size: 12px; font-weight: 600; cursor: pointer">{{r.label}}</button>
+      </sc-for>
+    </div>
+    <span style="font-size: 12px; color: #A9B3BF; line-height: 1.4">{{riderNote}}</span>
+  </div>
+
+  <div style="background: #131D29; border: 1px solid #243243; border-radius: 14px; padding: 2px 14px">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid #243243">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #A9B3BF">When</span>
+        <span style="font-size: 14px; font-weight: 500">{{when}}</span>
+      </div>
+      <span style="font-size: 12px; color: #D2A657; font-weight: 600; white-space: nowrap">{{whenTag}}</span>
+    </div>
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid #243243">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #A9B3BF">Route</span>
+        <span style="font-size: 14px; font-weight: 500">{{route}}</span>
+      </div>
+      <span style="font-size: 12px; color: #A9B3BF">Edit</span>
+    </div>
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #A9B3BF">Note for us, optional</span>
+        <span style="font-size: 14px; color: #8794A3">Anything we should know</span>
+      </div>
+      <span style="font-size: 12px; color: #A9B3BF">Add</span>
+    </div>
+  </div>
+
+  <div style="margin-top: auto; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px">
+      <span style="font-size: 13px; color: #A9B3BF">{{estLabel}}</span>
+      <span style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600; white-space: nowrap">{{est}}</span>
+    </div>
+    <a href="Konfirmasi.dc.html" style="display: flex; align-items: center; justify-content: center; height: 54px; border-radius: 14px; background: #D2A657; color: #0E1620; font-size: 16px; font-weight: 700; text-decoration: none">{{cta}}</a>
+    <div style="display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 11px; color: #A9B3BF">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4CC38A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9c-4.5-1-8-4-8-9V6zM8.5 12l2.5 2.5l4.5-5"></path></svg>
+      <span>KDN-licensed agency, licence no. [YOUR LICENCE NO.]</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { service: 'driver', mode: 'hourly', rider: 'me' };
+  }
+  renderVals() {
+    const catalog = [
+      { id: 'driver', title: 'Private driver', cta: 'Request a driver', base: '',
+        note: 'Your car, our trained driver. Any time of day.',
+        icon: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5zM3.6 11l6 1M14.4 12l6-1M12 14.5V21',
+        modes: {
+          hourly: { when: 'Tue 30 Dec, 10:00 to 15:00', whenTag: '5 h', route: 'Damansara Heights, then 3 stops', estLabel: 'Estimate, 5 hours', est: 'RM 400' },
+          oneway: { when: 'Sun 28 Dec, pickup 10:30', whenTag: '1 trip', route: 'KLIA arrivals to Bangsar', estLabel: 'Estimate, per trip', est: 'RM 180' },
+          repeat: { when: 'Every weekday, 06:45 and 13:30', whenTag: 'Monthly', route: 'Home to 2 saved places', estLabel: 'Monthly plan, 20 days', est: 'RM 1,600' }
+        } },
+      { id: 'escort', title: 'Secure escort', cta: 'Request an escort', base: '2 officers, ',
+        note: 'A driver plus a security officer, for valuables and remote trips.',
+        icon: 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3M12 15v2',
+        modes: {
+          hourly: { when: 'Mon 29 Dec, 06:00 to 18:00', whenTag: '12 h', route: 'Kuala Lumpur to a site in Pahang', estLabel: 'Estimate, 12 hours', est: 'RM 1,900' },
+          oneway: { when: 'Mon 29 Dec, pickup 14:00', whenTag: '1 trip', route: 'Showroom to bank, Kuala Lumpur', estLabel: 'Estimate, per trip', est: 'RM 420' },
+          repeat: { when: 'Every Friday, 15:00 to 17:00', whenTag: 'Weekly', route: 'Office to bank, saved route', estLabel: 'Monthly plan, 4 trips', est: 'RM 1,500' }
+        } },
+      { id: 'cp', title: 'Close protection', cta: 'Request protection', base: '1 officer, ',
+        note: 'A licensed security officer stays by your side.',
+        icon: 'M12 3l8 3v6c0 5-3.5 8-8 9c-4.5-1-8-4-8-9V6z',
+        modes: {
+          hourly: { when: 'Wed 31 Dec, 18:00 to 01:00', whenTag: '7 h', route: 'Event venue, Bukit Bintang', estLabel: 'Estimate, 7 hours', est: 'RM 1,050' },
+          oneway: { when: 'Fri 2 Jan, pickup 22:30', whenTag: '1 trip', route: 'KLIA arrivals to hotel, KLCC', estLabel: 'Estimate, per trip', est: 'RM 450' },
+          repeat: { when: '5 to 8 Jan, daily 09:00 to 21:00', whenTag: '4 days', route: 'Hotel, then your daily plan', estLabel: 'Estimate, 4 days', est: 'RM 9,600' }
+        } }
+    ];
+    const modeList = [
+      { id: 'hourly', label: 'By the hour' },
+      { id: 'oneway', label: 'Single trip' },
+      { id: 'repeat', label: 'Repeat' }
+    ];
+    const riderList = [
+      { id: 'me', label: 'Me', note: 'Your driver waits for you at every stop.' },
+      { id: 'other', label: 'Someone else', note: 'We contact your guest directly and meet them with a name sign.' },
+      { id: 'kids', label: 'Children', note: 'We always send the same driver, and only they see your children\'s details.' }
+    ];
+    const st = this.state;
+    const svc = catalog.find((s) => s.id === st.service) || catalog[0];
+    const cur = svc.modes[st.mode] || svc.modes.hourly;
+    const rider = riderList.find((r) => r.id === st.rider) || riderList[0];
+    const pill = (on) => ({
+      border: on ? '#D2A657' : '#243243',
+      bg: on ? '#2B2413' : 'transparent',
+      color: on ? '#D2A657' : '#A9B3BF',
+      pressed: on ? 'true' : 'false'
+    });
+    const services = catalog.map((s) => {
+      const on = s.id === svc.id;
+      return {
+        title: s.title, icon: s.icon,
+        border: on ? '#D2A657' : '#243243',
+        bg: on ? '#1A2533' : '#131D29',
+        iconColor: on ? '#D2A657' : '#A9B3BF',
+        pressed: on ? 'true' : 'false',
+        pick: () => this.setState({ service: s.id })
+      };
+    });
+    const modes = modeList.map((m) => {
+      const on = m.id === st.mode;
+      return {
+        label: m.label,
+        bg: on ? '#D2A657' : 'transparent',
+        color: on ? '#0E1620' : '#A9B3BF',
+        pressed: on ? 'true' : 'false',
+        pick: () => this.setState({ mode: m.id })
+      };
+    });
+    const riders = riderList.map((r) => ({
+      label: r.label, ...pill(r.id === rider.id),
+      pick: () => this.setState({ rider: r.id })
+    }));
+    return {
+      services, modes, riders, serviceNote: svc.note,
+      when: cur.when, whenTag: cur.whenTag, route: cur.route, riderNote: rider.note,
+      estLabel: cur.estLabel, est: cur.est, cta: svc.cta
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+{
+  "$comment": "Brand configuration: the one file to edit for a rebrand. All rates are SAMPLE values in sen (1 RM = 100 sen).",
+  "companyName": "Perisai",
+  "wordmark": "PERISAI",
+  "logo": {
+    "viewBox": "0 0 24 24",
+    "path": "M12 3l8 3v6c0 5-3.5 8-8 9c-4.5-1-8-4-8-9V6z",
+    "strokeWidth": 1.8
+  },
+  "apps": {
+    "client": { "name": "Perisai", "slug": "perisai", "scheme": "perisai", "bundleId": "my.perisai.client" },
+    "crew": { "name": "Perisai Crew", "slug": "perisai-crew", "scheme": "perisai-crew", "bundleId": "my.perisai.crew" },
+    "ops": { "name": "Perisai Ops" }
+  },
+  "licenceText": "KDN-licensed agency, licence no. [YOUR LICENCE NO.]",
+  "city": "Kuala Lumpur",
+  "timeZone": "Asia/Kuala_Lumpur",
+  "locale": "en-MY",
+  "currency": { "code": "MYR", "symbol": "RM" },
+  "fonts": { "body": "Inter", "heading": "Space Grotesk" },
+  "colors": {
+    "phone": {
+      "background": "#0E1620",
+      "surface": "#131D29",
+      "border": "#243243",
+      "text": "#F2EFE8",
+      "muted": "#A9B3BF",
+      "brass": "#D2A657",
+      "onBrass": "#1A1407",
+      "green": "#4CC38A",
+      "sos": "#C62F25",
+      "danger": "#F28B82"
+    },
+    "dashboard": {
+      "background": "#F5F3EF",
+      "card": "#FFFFFF",
+      "border": "#E3DED5",
+      "text": "#121A23",
+      "muted": "#5B6672",
+      "sidebar": "#0E1620",
+      "sidebarText": "#F2EFE8",
+      "sidebarMuted": "#A9B3BF",
+      "brass": "#D2A657",
+      "green": "#1D7A4B",
+      "greenSoft": "#E5F2EA",
+      "amber": "#7A5410",
+      "amberSoft": "#FFF3DC",
+      "sos": "#B3261E",
+      "sosSoft": "#FCE8E6"
+    }
+  },
+  "routeUnlockHours": 2,
+  "rates": {
+    "private_driver": {
+      "hourly": 8000,
+      "minimumHours": 3,
+      "overtimeHourly": 10000,
+      "singleTrip": 18000,
+      "repeatPerDay": 8000,
+      "crewHourly": 3500
+    },
+    "secure_escort": {
+      "hourly": 16000,
+      "minimumHours": 4,
+      "overtimeHourly": 20000,
+      "singleTrip": 42000,
+      "repeatPerDay": 37500,
+      "crewHourly": 6000
+    },
+    "close_protection": {
+      "hourly": 15000,
+      "minimumHours": 4,
+      "overtimeHourly": 19000,
+      "singleTrip": 45000,
+      "repeatPerDay": 240000,
+      "crewHourly": 7000
+    }
+  }
+}
