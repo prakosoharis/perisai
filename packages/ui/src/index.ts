@@ -13,5 +13,7 @@ export * from './Avatar';
 export * from './useLive';
 export * from './runtime';
 export * from './auth';
+export * from './AuthImage';
+export * from './notify';
 export * from './LoginScreen';
 export * from './ConnectionCard';

@@ -620,7 +620,7 @@ describe('crew app: job flow, car handover and photos', () => {
     for (const token of [tokens.sofia, tokens.hafiz, tokens.aisyah]) {
       const res = await photo(token, 'J-0509', 'rear');
       expect(res.status).toBe(302);
-      expect(res.headers.get('location')).toBe('http://localhost/sample-photos/rear.jpg');
+      expect(res.headers.get('location')).toBe('/sample-photos/rear.jpg');
     }
   });
 

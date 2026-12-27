@@ -33,9 +33,26 @@ export default function TryPage() {
           only.
         </p>
 
+        <section className="try-section" aria-labelledby="web-title">
+          <h2 id="web-title" className="section-label">
+            In your browser (any phone, tablet or laptop)
+          </h2>
+          <p className="muted small">
+            Nothing to install. Works on iPhone, iPad, Android and computers.
+          </p>
+          <div className="try-buttons">
+            <a className="btn-primary try-button" href="/try/phone/client">
+              Open Perisai
+            </a>
+            <a className="btn-dark try-button" href="/try/phone/crew">
+              Open Perisai Crew
+            </a>
+          </div>
+        </section>
+
         <section className="try-section" aria-labelledby="ios-title">
           <h2 id="ios-title" className="section-label">
-            iPhone and iPad
+            iPhone and iPad with Expo Go (team members only)
           </h2>
           <ol className="try-steps">
             <li>
@@ -45,10 +62,10 @@ export default function TryPage() {
           </ol>
           <div className="try-buttons">
             <a className="btn-primary try-button" href={LINKS.client.expoGo}>
-              Open Perisai
+              Open Perisai in Expo Go
             </a>
             <a className="btn-dark try-button" href={LINKS.crew.expoGo}>
-              Open Perisai Crew
+              Open Perisai Crew in Expo Go
             </a>
           </div>
         </section>

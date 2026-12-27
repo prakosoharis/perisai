@@ -29,3 +29,4 @@ expo-env.d.ts
 *.mobileprovision
 *.pem
 .data/
+dist-web/

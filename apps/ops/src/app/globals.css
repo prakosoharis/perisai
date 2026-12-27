@@ -690,3 +690,62 @@ button {
   border-radius: 10px;
   text-align: center;
 }
+
+/* Web preview of a mobile app in a phone frame */
+.phone-page {
+  min-height: 100vh;
+  background: var(--sidebar);
+  color: var(--sidebar-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 48px;
+  padding: 24px;
+}
+.phone-side {
+  max-width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.phone-back {
+  color: var(--brass);
+  text-decoration: none;
+  font-size: 13px;
+}
+.phone-title {
+  font-size: 28px;
+}
+.phone-note {
+  color: var(--sidebar-muted);
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0;
+}
+.phone-note a {
+  color: var(--brass);
+}
+.phone-device {
+  /* Sized from the window height so the whole phone fits on a laptop screen. */
+  height: min(860px, calc(100vh - 48px));
+  aspect-ratio: 9 / 19.5;
+  border-radius: 48px;
+  background: #05090e;
+  padding: 14px;
+  box-shadow:
+    0 0 0 2px #2a3646,
+    0 30px 80px rgba(0, 0, 0, 0.55);
+}
+.phone-screen {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 36px;
+  background: #0e1620;
+  display: block;
+}
+@media (max-width: 900px) {
+  .phone-side {
+    display: none;
+  }
+}

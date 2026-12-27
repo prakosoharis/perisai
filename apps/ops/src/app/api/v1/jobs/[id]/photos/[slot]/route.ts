@@ -15,7 +15,8 @@ export async function GET(req: Request, ctx: Ctx) {
   const { id, slot } = await ctx.params;
   const result = await readHandoverPhoto(db, viewer, id, slot, { ip: clientIp(req) });
   if (!result.ok) return apiError(result.status, result.code, result.message);
-  if ('redirect' in result) return Response.redirect(new URL(result.redirect, req.url), 302);
+  // A relative Location, so it also works through the web preview's /api forwarding.
+  if ('redirect' in result) return new Response(null, { status: 302, headers: { Location: result.redirect } });
   return new Response(result.file.body as BodyInit, {
     headers: {
       'Content-Type': result.file.contentType,

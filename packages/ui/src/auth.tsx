@@ -1,6 +1,16 @@
 import { createApiClient, type ApiClient, type SessionUser } from '@perisai/shared';
 import * as SecureStore from 'expo-secure-store';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Platform } from 'react-native';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 
 type App = 'client' | 'crew';
 
@@ -19,21 +29,64 @@ interface AuthState {
 const AuthContext = createContext<AuthState | null>(null);
 
 /**
- * Holds the session for a mobile app. The token lives in the device keychain
- * (expo-secure-store), never in plain storage.
+ * Where the session token is kept: the device keychain in the apps, the
+ * browser's storage in the web preview (there is no keychain on the web).
  */
-export function AuthProvider({ app, apiUrl, children }: { app: App; apiUrl: string; children: ReactNode }) {
+const tokenStore =
+  Platform.OS === 'web'
+    ? {
+        getItemAsync: async (key: string) => {
+          try {
+            return globalThis.localStorage?.getItem(key) ?? null;
+          } catch {
+            return null;
+          }
+        },
+        setItemAsync: async (key: string, value: string) => {
+          try {
+            globalThis.localStorage?.setItem(key, value);
+          } catch {
+            // Private browsing without storage: the session lasts until the page closes.
+          }
+        },
+        deleteItemAsync: async (key: string) => {
+          try {
+            globalThis.localStorage?.removeItem(key);
+          } catch {
+            // Nothing stored.
+          }
+        },
+      }
+    : SecureStore;
+
+/**
+ * Holds the session for a mobile app. The token lives in the device keychain
+ * (expo-secure-store), never in plain storage; the web preview uses the
+ * browser's storage instead.
+ */
+export function AuthProvider({
+  app,
+  apiUrl,
+  children,
+}: {
+  app: App;
+  apiUrl: string;
+  children: ReactNode;
+}) {
   const storageKey = `perisai.${app}.token`;
   const tokenRef = useRef<string | null>(null);
   const [status, setStatus] = useState<AuthState['status']>('loading');
   const [user, setUser] = useState<SessionUser | null>(null);
 
-  const api = useMemo(() => createApiClient({ baseUrl: apiUrl, getToken: () => tokenRef.current }), [apiUrl]);
+  const api = useMemo(
+    () => createApiClient({ baseUrl: apiUrl, getToken: () => tokenRef.current }),
+    [apiUrl],
+  );
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const saved = await SecureStore.getItemAsync(storageKey);
+      const saved = await tokenStore.getItemAsync(storageKey);
       if (!saved) {
         if (!cancelled) setStatus('signedOut');
         return;
@@ -48,7 +101,7 @@ export function AuthProvider({ app, apiUrl, children }: { app: App; apiUrl: stri
         // Keep the token if the server is just unreachable; drop it if it was rejected.
         if ((e as { status?: number }).status === 401) {
           tokenRef.current = null;
-          await SecureStore.deleteItemAsync(storageKey);
+          await tokenStore.deleteItemAsync(storageKey);
         }
         if (!cancelled) setStatus('signedOut');
       }
@@ -62,7 +115,7 @@ export function AuthProvider({ app, apiUrl, children }: { app: App; apiUrl: stri
     async (email: string, password: string) => {
       const res = await api.login({ email, password, app });
       tokenRef.current = res.token;
-      await SecureStore.setItemAsync(storageKey, res.token);
+      await tokenStore.setItemAsync(storageKey, res.token);
       setUser(res.user);
       setStatus('signedIn');
     },
@@ -76,13 +129,14 @@ export function AuthProvider({ app, apiUrl, children }: { app: App; apiUrl: stri
       // Signing out locally still works when offline.
     }
     tokenRef.current = null;
-    await SecureStore.deleteItemAsync(storageKey);
+    await tokenStore.deleteItemAsync(storageKey);
     setUser(null);
     setStatus('signedOut');
   }, [api, storageKey]);
 
   const authHeaders = useCallback(
-    (): Record<string, string> => (tokenRef.current ? { Authorization: `Bearer ${tokenRef.current}` } : {}),
+    (): Record<string, string> =>
+      tokenRef.current ? { Authorization: `Bearer ${tokenRef.current}` } : {},
     [],
   );
 

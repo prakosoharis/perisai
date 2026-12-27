@@ -1,5 +1,6 @@
 import { formatRange, formatTime, HANDOVER_SLOTS, t, type JobEventView } from '@perisai/shared';
 import {
+  AuthImage,
   Avatar,
   Card,
   colors,
@@ -12,7 +13,7 @@ import {
   useLive,
 } from '@perisai/ui';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Image, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 function eventLabel(e: JobEventView, crewFirst: string): string {
   return t(`timeline.${e.type}`, { crew: e.by?.split(' ')[0] ?? crewFirst });
@@ -21,7 +22,7 @@ function eventLabel(e: JobEventView, crewFirst: string): string {
 /** One job as its client sees it: crew, trip timeline and the car handover photos. */
 export default function ClientJob() {
   const { code } = useLocalSearchParams<{ code: string }>();
-  const { api, authHeaders } = useAuth();
+  const { api } = useAuth();
   const { data, error } = useLive(() => api.job(code), 5000);
   const job = data?.job;
 
@@ -108,8 +109,8 @@ export default function ClientJob() {
           <View style={styles.grid}>
             {photos.map((p) => (
               <View key={p!.slot} style={styles.photo}>
-                <Image
-                  source={{ uri: api.url(p!.path), headers: authHeaders() }}
+                <AuthImage
+                  path={p!.path}
                   style={styles.photoImage}
                   accessibilityLabel={t(`handover.slots.${p!.slot}`)}
                 />

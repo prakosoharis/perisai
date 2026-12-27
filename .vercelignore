@@ -18,3 +18,4 @@ apps/*/dist
 *.mobileprovision
 google-services*.json
 GoogleService-Info*.plist
+apps/*/dist-web

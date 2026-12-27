@@ -12,12 +12,13 @@ import {
   TopBar,
   touch,
   useAuth,
+  notify,
   useLive,
 } from '@perisai/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Location from 'expo-location';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { JobSummary } from '@/components/JobSummary';
 
@@ -166,7 +167,7 @@ export default function JobScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('crew.sos')}
-            onPress={() => Alert.alert(t('crew.sosNotYet'), t('crew.sosNotYetBody'))}
+            onPress={() => notify(t('crew.sosNotYet'), t('crew.sosNotYetBody'))}
             style={({ pressed }) => [styles.sos, pressed && { opacity: 0.85 }]}
           >
             <Text style={styles.sosText}>{t('crew.sos')}</Text>

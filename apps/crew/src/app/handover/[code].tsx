@@ -8,6 +8,7 @@ import {
   type StringKey,
 } from '@perisai/shared';
 import {
+  AuthImage,
   Button,
   colors,
   radius,
@@ -22,7 +23,7 @@ import {
 } from '@perisai/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { takeHandoverPhoto } from '@/lib/photo';
 
@@ -31,7 +32,7 @@ const CHECK = 'M5 12.5l4.5 4.5L19 7.5';
 
 export default function Handover() {
   const { code } = useLocalSearchParams<{ code: string }>();
-  const { api, authHeaders } = useAuth();
+  const { api } = useAuth();
   const { data, refresh } = useLive(() => api.job(code), 10_000);
   const [uploading, setUploading] = useState<HandoverSlot | null>(null);
   const [odometer, setOdometer] = useState('');
@@ -51,15 +52,15 @@ export default function Handover() {
       const photo = await takeHandoverPhoto();
       if (!photo) return;
       setUploading(slot);
-      await api.uploadHandoverPhoto(
-        code,
-        slot,
-        { uri: photo.uri, name: `${slot}.jpg`, type: 'image/jpeg' },
-        {
-          takenAt: photo.takenAt,
-          ...photo.coords,
-        },
-      );
+      // The apps send the file by its uri; a browser needs the bytes as a Blob.
+      const file =
+        Platform.OS === 'web'
+          ? await (await fetch(photo.uri)).blob()
+          : { uri: photo.uri, name: `${slot}.jpg`, type: 'image/jpeg' };
+      await api.uploadHandoverPhoto(code, slot, file, {
+        takenAt: photo.takenAt,
+        ...photo.coords,
+      });
       await refresh();
     } catch (e) {
       const reason = (e as Error).message === 'camera_denied' ? 'camera_denied' : 'upload_failed';
@@ -150,8 +151,8 @@ export default function Handover() {
               ]}
             >
               {photo ? (
-                <Image
-                  source={{ uri: api.url(photo.path), headers: authHeaders() }}
+                <AuthImage
+                  path={photo.path}
                   style={StyleSheet.absoluteFill}
                   resizeMode="cover"
                   accessibilityIgnoresInvertColors
