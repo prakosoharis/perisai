@@ -121,6 +121,24 @@ Code changes reach installed preview builds without a new build, through EAS Upd
 npx eas-cli update --channel preview --message "what changed"   # in each app folder
 ```
 
+### Web preview (easiest for testers)
+
+Both apps also run in a browser: the same React Native code through react-native-web, no install and no account. Share **https://perisai-rho-lime.vercel.app/try**; laptops show each app in a phone frame, phones open it full screen.
+
+| App | Web preview |
+|---|---|
+| Perisai | https://perisai-client-web.vercel.app |
+| Perisai Crew | https://perisai-crew-web.vercel.app |
+
+Each site forwards `/api` and `/sample-photos` to the dashboard's server, so it uses the same live data as the phones. Handover photos use the browser's camera on a phone and a file picker on a laptop. Background location and push notifications need the installed apps.
+
+Publish a new web preview after code changes (Vercel CLI signed in to the team):
+
+```bash
+node scripts/deploy-web.mjs client
+node scripts/deploy-web.mjs crew
+```
+
 ### Quick try in Expo Go (limited)
 
 For a quick look on any phone without installing the app, open it in **Expo Go** (free in the App Store and Play Store; it must support SDK 58). Scan with the iPhone camera, or with the scanner inside Expo Go on Android:
