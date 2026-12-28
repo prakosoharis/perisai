@@ -6,6 +6,7 @@ import { assignCrew, unassignCrew } from '@/server/assign';
 import { requireOps } from '@/server/dashboard-session';
 import { getDb } from '@/server/db';
 import { startSimulation, stopSimulation } from '@/server/live';
+import { acknowledgeSos, resolveSos } from '@/server/sos';
 
 const JOB_CODE = /^J-\d{4,}$/;
 
@@ -48,4 +49,22 @@ export async function simulateAction(form: FormData): Promise<void> {
 
 export async function stopSimulationAction(form: FormData): Promise<void> {
   await simulation(form, false);
+}
+
+const UUID = /^[0-9a-f-]{36}$/i;
+
+/** "Acknowledge and send backup" on the SOS banner. */
+export async function acknowledgeSosAction(form: FormData): Promise<void> {
+  const viewer = await requireOps();
+  const id = String(form.get('id') ?? '');
+  if (UUID.test(id)) await acknowledgeSos(getDb(), viewer, id);
+  revalidatePath('/', 'layout');
+}
+
+/** "Resolve" once the situation is safe. */
+export async function resolveSosAction(form: FormData): Promise<void> {
+  const viewer = await requireOps();
+  const id = String(form.get('id') ?? '');
+  if (UUID.test(id)) await resolveSos(getDb(), viewer, id);
+  revalidatePath('/', 'layout');
 }

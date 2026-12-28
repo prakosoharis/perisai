@@ -17,6 +17,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { JobSummary } from '@/components/JobSummary';
 import { API_URL } from '@/lib/config';
 import { useLocationSharing } from '@/lib/location';
+import { useRaiseSos } from '@/lib/sos';
 
 export default function Home() {
   const { user, api, signOut, setUser } = useAuth();
@@ -25,7 +26,11 @@ export default function Home() {
   const onDuty = !!user?.onDuty;
   const liveJob =
     data?.jobs.some((j) => ['en_route', 'handover', 'in_progress'].includes(j.status)) ?? false;
-  const location = useLocationSharing(onDuty && liveJob);
+  const { data: sosData } = useLive(() => api.mySos(), 5000);
+  const sosOpen = sosData?.sos?.state === 'sent' || sosData?.sos?.state === 'acknowledged';
+  // During an SOS the location goes to ops even without a job or off duty.
+  const location = useLocationSharing((onDuty && liveJob) || sosOpen);
+  const { raise: raiseSos, sending: sendingSos } = useRaiseSos();
 
   async function toggleDuty() {
     setSwitching(true);
@@ -73,6 +78,19 @@ export default function Home() {
         </Pressable>
       </View>
 
+      {sosOpen ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('crew.sosActive')}
+          onPress={() => router.push('/sos')}
+          style={styles.sosActive}
+        >
+          <Text variant="bodyStrong" color="#FFFFFF">
+            {t('crew.sosActive')}
+          </Text>
+        </Pressable>
+      ) : null}
+
       {location.sharing ? (
         <View style={styles.sharing} accessibilityLiveRegion="polite">
           <View style={[styles.dot, { backgroundColor: colors.green }]} />
@@ -107,6 +125,18 @@ export default function Home() {
         </Text>
       )}
 
+      {!sosOpen ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('crew.sos')}
+          disabled={sendingSos}
+          onPress={raiseSos}
+          style={({ pressed }) => [styles.sos, (pressed || sendingSos) && { opacity: 0.85 }]}
+        >
+          <Text style={styles.sosText}>{t('crew.sos')}</Text>
+        </Pressable>
+      ) : null}
+
       <ConnectionCard apiUrl={API_URL} />
       <Button label={t('common.signOut')} kind="secondary" onPress={signOut} />
     </Screen>
@@ -128,6 +158,21 @@ const styles = StyleSheet.create({
   dutyText: { fontFamily: fonts.bodySemibold },
   dot: { width: 8, height: 8, borderRadius: 4 },
   flex: { flex: 1 },
+  sosActive: {
+    backgroundColor: colors.sos,
+    borderRadius: 12,
+    padding: space.md,
+    minHeight: 48,
+    justifyContent: 'center',
+  },
+  sos: {
+    minHeight: 60,
+    borderRadius: 16,
+    backgroundColor: colors.sos,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sosText: { color: '#FFFFFF', fontFamily: fonts.headingBold, fontSize: 20, letterSpacing: 2 },
   sharing: {
     flexDirection: 'row',
     alignItems: 'center',

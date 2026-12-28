@@ -92,3 +92,16 @@ Answers to the open questions from the handoff review (agreed 26 Dec 2026). SPEC
 
 - **Who sees a position:** ops for all crew on duty; the client only for crew on their own job and only while it is under way; a share link only for its job. Anyone else gets 403 and a `blocked` log line.
 - **Seeded jobs under way** start with a last known position part way along the first leg, so the maps are not empty when the demo opens.
+
+## Milestone 6: SOS and notices (defaults agreed with the owner)
+
+| # | Topic | Choice |
+|---|---|---|
+| 1 | Push | No Firebase for now: notices (job assigned, crew on the way or arrived, SOS acknowledged or closed, backup needed) are stored on the server and shown as a banner in the apps, which poll every 5 s. Works in the APKs, Expo Go and the web preview while the app is open. Real push (Expo push with Firebase for Android) can be sent from `apps/ops/src/server/notify.ts` later; it needs a new build of both apps. |
+| 2 | Crew SOS | One tap sends it (no confirmation: seconds count), with the phone's last position. Crew can cancel a mistaken press until ops acknowledges. The crew app keeps sharing its location while an SOS is open, with or without a job. |
+| 3 | Client emergency | One confirmation first, then the same flow, only on the client's own trip under way. |
+| 4 | No audio | The design says "live location and audio"; real calls and audio are out of scope for the demo (SPEC section 10), so the banner says the live location is shared. |
+| 5 | Backup | On "Acknowledge and send backup", the two nearest crew who are on duty and free go as backup (they get a notice; no job is created). |
+| 6 | Crew SOS and clients | A crew SOS is not shown to the client, to avoid alarm; clients see only the emergency they raised. |
+
+- **Dashboard:** a red banner on every dashboard page (amber once acknowledged, with the backup team and Resolve), a short alarm sound for each new SOS (once the page has been clicked), a red marker on the live map, an SOS chip and filter in the jobs table. The dashboard now refreshes every 5 s on every page.

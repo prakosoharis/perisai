@@ -12,7 +12,6 @@ import {
   TopBar,
   touch,
   useAuth,
-  notify,
   useLive,
 } from '@perisai/ui';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -21,6 +20,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { JobSummary } from '@/components/JobSummary';
+import { useRaiseSos } from '@/lib/sos';
 
 const LOCK = 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3';
 const CHECK = 'M5 12.5l4.5 4.5L19 7.5';
@@ -102,6 +102,7 @@ export default function JobScreen() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const job = data?.job;
+  const { raise: raiseSos, sending: sendingSos } = useRaiseSos(code);
 
   async function act(action: CrewAction) {
     setBusy(true);
@@ -167,7 +168,8 @@ export default function JobScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('crew.sos')}
-            onPress={() => notify(t('crew.sosNotYet'), t('crew.sosNotYetBody'))}
+            onPress={raiseSos}
+            disabled={sendingSos}
             style={({ pressed }) => [styles.sos, pressed && { opacity: 0.85 }]}
           >
             <Text style={styles.sosText}>{t('crew.sos')}</Text>

@@ -9,6 +9,8 @@ import type {
   LiveTrip,
   SessionUser,
   SharedTrip,
+  AppNotification,
+  SosStatus,
 } from './types';
 
 export class ApiError extends Error {
@@ -100,6 +102,13 @@ export function createApiClient({ baseUrl, getToken, fetchImpl = fetch }: ApiCli
     sharedTrip: (token: string) => request<{ trip: SharedTrip }>(`/share/${encodeURIComponent(token)}`),
     reportPosition: (p: { lat: number; lng: number; heading?: number | null; speed?: number | null; accuracy?: number | null; at?: string }) =>
       request<{ tracking: boolean; job: string | null }>('/me/location', { method: 'POST', body: JSON.stringify(p) }),
+    raiseSos: (input: { job?: string; lat?: number; lng?: number }) =>
+      request<{ sos: SosStatus }>('/sos', { method: 'POST', body: JSON.stringify(input) }),
+    mySos: () => request<{ sos: SosStatus | null }>('/sos/mine'),
+    cancelSos: (id: string) => request<{ sos: SosStatus }>(`/sos/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
+    notifications: () => request<{ notifications: AppNotification[] }>('/me/notifications'),
+    markNotificationsRead: (ids: number[]) =>
+      request<{ ok: true }>('/me/notifications', { method: 'POST', body: JSON.stringify({ ids }) }),
     setDuty: (onDuty: boolean) =>
       request<{ user: SessionUser }>('/me/duty', { method: 'POST', body: JSON.stringify({ onDuty }) }),
     /** Absolute URL for an API path such as a handover photo's `path`. */

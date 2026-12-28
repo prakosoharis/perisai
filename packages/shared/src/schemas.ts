@@ -110,3 +110,12 @@ export const positionReportSchema = z.object({
   accuracy: z.number().min(0).max(100_000).nullish(),
   at: z.string().datetime().optional(),
 });
+
+/** Raise an SOS (crew) or emergency (client). Crew may leave out the job. */
+export const raiseSosSchema = z.object({
+  job: z.string().regex(/^J-\d{4,}$/).optional(),
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
+});
+
+export const markReadSchema = z.object({ ids: z.array(z.number().int().positive()).max(100) });

@@ -10,9 +10,10 @@ import {
   type MatchJob,
   type Viewer,
 } from '@perisai/rules';
-import { initials, type JobStatus, type RiderKey, type ServiceKey } from '@perisai/shared';
+import { formatDay, formatTime, initials, t, type JobStatus, type RiderKey, type ServiceKey } from '@perisai/shared';
 import { and, asc, eq, gt, gte, inArray, lt, ne, sql } from 'drizzle-orm';
 import { readRates } from './bookings';
+import { notify } from './notify';
 
 const { jobs, bookings, jobCrew, jobStops, users, crewProfiles, preferredCrew, clientProfiles } =
   schema;
@@ -391,6 +392,21 @@ export async function assignCrew(
       assigned.push(target.code);
     }
     await syncBookingStatus(tx, job.bookingId);
+    if (assigned.length) {
+      const vars = {
+        code: job.code,
+        service: t(`services.${job.service}`),
+        when: `${formatDay(job.startsAt)} ${formatTime(job.startsAt)}`,
+        area: job.pickupArea,
+        count: assigned.length - 1,
+      };
+      await notify(tx, [crewId], {
+        kind: 'job_assigned',
+        title: t('notices.jobAssignedTitle', vars),
+        body: assigned.length > 1 ? t('notices.jobAssignedMore', vars) : t('notices.jobAssignedBody', vars),
+        jobCode: job.code,
+      });
+    }
     return { ok: true, assigned, skipped } as const;
   });
 }

@@ -7,13 +7,18 @@ export function LiveMapCard({
   crew,
   simulating,
   liveJobs,
+  sos = [],
+  focusId,
 }: {
+  sos?: { id: string; lat: number | null; lng: number | null }[];
+  /** Fit the map to this person (from "Open live location" on the SOS banner). */
+  focusId?: string;
   crew: MapCrew[];
   simulating: string[];
   liveJobs: { code: string; crew: string }[];
 }) {
   return (
-    <section className="card" aria-labelledby="map-title">
+    <section className="card" id="map" aria-labelledby="map-title">
       <div className="card-head">
         <h2 id="map-title" className="card-title">
           Live map
@@ -21,17 +26,21 @@ export function LiveMapCard({
         <span className="muted small">Updated every 5 s</span>
       </div>
       <LeafletMap
-        fitIds={crew.filter((c) => c.state === 'on_job').map((c) => c.id)}
-        markers={crew.map((c) => ({
-          id: c.id,
-          lat: c.lat,
-          lng: c.lng,
-          label: c.initials,
-          title: c.job
-            ? `${c.name}, ${c.job}${c.simulated ? ' (demo route)' : ''}`
-            : `${c.name}, available`,
-          tone: c.state === 'on_job' ? 'green' : 'grey',
-        }))}
+        key={focusId ?? 'all'}
+        fitIds={focusId ? [focusId] : crew.filter((c) => c.state === 'on_job').map((c) => c.id)}
+        markers={crew.map((c) => {
+          const alert = sos.find((s) => s.id === c.id);
+          return {
+            id: c.id,
+            lat: alert?.lat ?? c.lat,
+            lng: alert?.lng ?? c.lng,
+            label: c.initials,
+            title: c.job
+              ? `${c.name}, ${c.job}${c.simulated ? ' (demo route)' : ''}`
+              : `${c.name}, available`,
+            tone: alert ? 'red' : c.state === 'on_job' ? 'green' : 'grey',
+          };
+        })}
       />
       <div className="map-foot">
         <span className="legend">

@@ -1,6 +1,5 @@
 import { formatDay, formatMoney, formatTime, klAt, t, type JobView } from '@perisai/shared';
 import Link from 'next/link';
-import { AutoRefresh } from '@/components/AutoRefresh';
 import { DataProtection } from '@/components/DataProtection';
 import { LiveMapCard } from '@/components/LiveMapCard';
 import { NeedsCrewPanel } from '@/components/NeedsCrewPanel';
@@ -11,6 +10,7 @@ import { requireOps } from '@/server/dashboard-session';
 import { getDb } from '@/server/db';
 import { listJobsForViewer } from '@/server/jobs';
 import { crewMap } from '@/server/live';
+import { openSosAlerts } from '@/server/sos';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,11 +29,12 @@ function modeLine(job: JobView): string {
 const FILTERS = [
   { key: 'all', label: 'All', test: () => true },
   { key: 'live', label: 'Live', test: (j: JobView) => LIVE.includes(j.status) },
+  { key: 'sos', label: 'SOS', test: (j: JobView, _now: Date, sos: Set<string | null>) => sos.has(j.code) },
   { key: 'needs', label: 'Needs crew', test: (j: JobView) => j.status === 'needs_crew' },
   { key: 'upcoming', label: 'Upcoming', test: (j: JobView, now: Date) => j.status === 'scheduled' && new Date(j.startsAt) > now },
 ] as const;
 
-type Search = { assign?: string; filter?: string; result?: string };
+type Search = { assign?: string; filter?: string; result?: string; focus?: string };
 
 export default async function TodayPage({ searchParams }: { searchParams: Promise<Search> }) {
   const viewer = await requireOps();
@@ -48,15 +49,17 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const jobs = allJobs.filter((j) => new Date(j.startsAt).getTime() < until);
   const todayJobs = jobs.filter((j) => formatDay(j.startsAt) === today);
   const selected = params.assign && /^J-\d{4,}$/.test(params.assign) ? params.assign : queue[0]?.code;
-  const [kpis, panel, map] = await Promise.all([
+  const [kpis, panel, map, sos] = await Promise.all([
     todayKpis(db, todayJobs),
     selected ? assignPanel(db, selected, now) : null,
     crewMap(db, now),
+    openSosAlerts(db),
   ]);
+  const sosJobs = new Set(sos.map((a) => a.jobCode).filter(Boolean));
   const facts = protectionFacts(todayJobs);
 
   const filter = FILTERS.find((f) => f.key === params.filter) ?? FILTERS[0];
-  const shown = jobs.filter((j) => filter.test(j, now));
+  const shown = jobs.filter((j) => filter.test(j, now, sosJobs));
   const next = queue[0];
   const linkFor = (key: string) => `/?${new URLSearchParams({ ...(selected ? { assign: selected } : {}), filter: key })}`;
 
@@ -70,7 +73,6 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           </p>
         </div>
       </header>
-      <AutoRefresh seconds={5} />
 
       <section className="kpis" aria-label="Today in numbers">
         <div className="kpi">
@@ -105,6 +107,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 
       <div className="grid-2">
         <LiveMapCard
+          focusId={params.focus}
+          sos={sos.map((a) => ({ id: a.whoId, lat: a.lat, lng: a.lng }))}
           crew={map.crew}
           simulating={map.simulating}
           liveJobs={jobs
@@ -129,7 +133,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
                   aria-current={f.key === filter.key ? 'true' : undefined}
                   scroll={false}
                 >
-                  {f.label} {jobs.filter((j) => f.test(j, now)).length}
+                  {f.label} {jobs.filter((j) => f.test(j, now, sosJobs)).length}
                 </Link>
               ))}
             </nav>
@@ -173,7 +177,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
                           ) : null}
                         </td>
                         <td>
-                          <StatusChip status={job.status} />
+                          {sosJobs.has(job.code) ? <span className="chip chip-red">SOS</span> : <StatusChip status={job.status} />}
                         </td>
                       </tr>
                     );

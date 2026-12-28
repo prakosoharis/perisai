@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bearing, etaMinutes, nextStopIndex, pathKm, pointAlong, simulatedPosition } from './live';
+import { bearing, etaMinutes, nextStopIndex, pathKm, pickBackup, pointAlong, simulatedPosition } from './live';
 import { distanceKm } from './matching';
 
 const HOME = { lat: 3.1517, lng: 101.662 }; // Damansara Heights
@@ -44,5 +44,18 @@ describe('live trip', () => {
     expect(nextStopIndex(route, between, false)).toBe(0);
     expect(nextStopIndex(route, between, true)).toBe(2);
     expect(nextStopIndex(route, pointAlong([HOME, PAVILION], 0.5).position, true)).toBe(1);
+  });
+
+  it('sends the two nearest free crew as backup, with their ETA', () => {
+    const team = pickBackup(
+      [
+        { id: 'far', name: 'Far', position: { lat: 3.0, lng: 101.5 } },
+        { id: 'near', name: 'Near', position: { lat: 3.15, lng: 101.705 } },
+        { id: 'mid', name: 'Mid', position: { lat: 3.13, lng: 101.67 } },
+      ],
+      PAVILION,
+    );
+    expect(team.map((t) => t.id)).toEqual(['near', 'mid']);
+    expect(team[0]!.etaMinutes).toBeLessThanOrEqual(team[1]!.etaMinutes);
   });
 });

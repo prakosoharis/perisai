@@ -823,3 +823,77 @@ button {
   color: var(--green);
   font-weight: 500;
 }
+
+/* SOS banner */
+.sos-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sos-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  background: var(--sos-soft);
+  border: 1px solid var(--sos);
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+.sos-acked {
+  background: var(--amber-soft);
+  border-color: var(--amber);
+}
+.sos-dot {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: 50%;
+  background: var(--sos);
+  color: #fff;
+  font-weight: 700;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sos-dot-acked {
+  background: var(--amber);
+}
+.sos-text {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+.sos-text strong {
+  font-size: 14px;
+}
+.sos-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.sos-actions .btn-outline {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.sos-call {
+  color: var(--muted);
+  cursor: default;
+}
+.btn-sos {
+  min-height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--sos);
+  background: var(--sos);
+  color: #fff;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 0 14px;
+  cursor: pointer;
+}

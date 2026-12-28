@@ -224,3 +224,26 @@ export interface SharedTrip {
   position: LivePosition | null;
   next: { area: string; etaMinutes: number | null } | null;
 }
+
+/** A notice shown as a banner in the apps (job assigned, crew on the way, SOS acknowledged). */
+export interface AppNotification {
+  id: number;
+  kind: 'job_assigned' | 'crew_on_the_way' | 'crew_arrived' | 'sos_acknowledged' | 'sos_resolved' | 'backup_needed';
+  title: string;
+  body: string;
+  /** Where tapping the banner goes. */
+  jobCode: string | null;
+  createdAt: string;
+}
+
+/** The SOS the signed-in person raised, as their app shows it. */
+export interface SosStatus {
+  id: string;
+  state: 'sent' | 'acknowledged' | 'resolved' | 'cancelled';
+  jobCode: string | null;
+  raisedAt: string;
+  acknowledgedAt: string | null;
+  /** The ops person who acknowledged it. */
+  acknowledgedBy: string | null;
+  backup: { name: string; etaMinutes: number }[];
+}

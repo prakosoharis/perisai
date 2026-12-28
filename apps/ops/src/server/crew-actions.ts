@@ -14,6 +14,7 @@ import {
 } from '@perisai/rules';
 import {
   HANDOVER_SLOTS,
+  t,
   type CrewAction,
   type FuelLevel,
   type HandoverSlot,
@@ -21,6 +22,7 @@ import {
 import { and, eq } from 'drizzle-orm';
 import { logAccess } from './access-log';
 import { loadJobRecords } from './jobs';
+import { notify } from './notify';
 import { loadPhoto, samplePhotoUrl, savePhoto, type StoredFile } from './storage';
 
 const { jobs, jobEvents, handoverPhotos, handovers, crewProfiles } = schema;
@@ -121,6 +123,19 @@ export async function crewAction(
   const step = applyCrewAction(found.progress, input.action, opts.now ?? new Date());
   if (!step.ok) return { ok: false, status: 409, code: step.error, message: MESSAGES[step.error]! };
   await record(db, viewer, found.record.id, step, input);
+  if (step.event === 'on_the_way' || step.event === 'arrived') {
+    const vars = {
+      crew: viewer.displayName.split(' ')[0] ?? viewer.displayName,
+      service: t(`services.${found.record.service}`).toLowerCase(),
+      code: found.record.code,
+    };
+    await notify(db, [found.record.clientUserId], {
+      kind: step.event === 'on_the_way' ? 'crew_on_the_way' : 'crew_arrived',
+      title: t(step.event === 'on_the_way' ? 'notices.onTheWayTitle' : 'notices.arrivedTitle', vars),
+      body: t(step.event === 'on_the_way' ? 'notices.onTheWayBody' : 'notices.arrivedBody', vars),
+      jobCode: found.record.code,
+    });
+  }
   return { ok: true };
 }
 

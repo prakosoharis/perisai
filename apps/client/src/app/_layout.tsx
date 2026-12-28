@@ -1,12 +1,12 @@
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk';
-import { AuthProvider, colors, useAuth } from '@perisai/ui';
+import { AuthProvider, colors, NotificationCenter, useAuth } from '@perisai/ui';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { API_URL } from '@/lib/config';
 import { DraftProvider } from '@/lib/draft';
@@ -48,6 +48,7 @@ function Routes() {
         <Stack.Screen name="bookings" />
         <Stack.Screen name="job/[code]" />
         <Stack.Screen name="trip/[code]" />
+        <Stack.Screen name="sos" options={{ gestureEnabled: false }} />
         <Stack.Screen name="account" />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
@@ -56,7 +57,27 @@ function Routes() {
     </Stack>
   );
   // The booking draft lives above the screens so When and Route edit the same booking.
-  return signedIn ? <DraftProvider>{stack}</DraftProvider> : stack;
+  if (!signedIn) return stack;
+  return (
+    <DraftProvider>
+      <View style={{ flex: 1 }}>
+        {stack}
+        <NotificationCenter
+          onOpen={(n) =>
+            n.kind === 'sos_acknowledged' || n.kind === 'sos_resolved'
+              ? router.push('/sos')
+              : n.jobCode
+                ? router.push(
+                    n.kind === 'crew_on_the_way' || n.kind === 'crew_arrived'
+                      ? `/trip/${n.jobCode}`
+                      : `/job/${n.jobCode}`,
+                  )
+                : undefined
+          }
+        />
+      </View>
+    </DraftProvider>
+  );
 }
 
 export default function RootLayout() {

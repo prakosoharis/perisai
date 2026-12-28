@@ -335,6 +335,54 @@ export const shareLinks = pgTable(
   (t) => [index('share_links_job_idx').on(t.jobId)],
 );
 
+/** An SOS from crew (or an emergency from a client): raised, acknowledged by ops with a backup team, resolved. */
+export const sosAlerts = pgTable(
+  'sos_alerts',
+  {
+    id: id(),
+    /** The job it happened on; crew may raise an SOS without one. */
+    jobId: uuid('job_id').references(() => jobs.id, { onDelete: 'set null' }),
+    raisedBy: uuid('raised_by')
+      .notNull()
+      .references(() => users.id),
+    raisedRole: roleEnum('raised_role').notNull(),
+    lat: doublePrecision('lat'),
+    lng: doublePrecision('lng'),
+    raisedAt: ts('raised_at').notNull().defaultNow(),
+    acknowledgedBy: uuid('acknowledged_by').references(() => users.id),
+    acknowledgedAt: ts('acknowledged_at'),
+    /** The backup team ops sent: nearest free crew with their ETA in minutes. */
+    backup: jsonb('backup').$type<{ id: string; name: string; etaMinutes: number }[]>(),
+    resolvedBy: uuid('resolved_by').references(() => users.id),
+    resolvedAt: ts('resolved_at'),
+    /** Cancelled by the person who raised it, before ops acknowledged (a mistaken press). */
+    cancelledAt: ts('cancelled_at'),
+  },
+  (t) => [index('sos_alerts_open_idx').on(t.resolvedAt, t.cancelledAt)],
+);
+
+/**
+ * Notices for the apps (job assigned, crew on the way, SOS acknowledged, backup
+ * needed). The apps poll for them and show a banner; real push can be added on top.
+ */
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    /** Where tapping the notice goes. */
+    jobCode: text('job_code'),
+    createdAt: createdAt(),
+    readAt: ts('read_at'),
+  },
+  (t) => [index('notifications_user_idx').on(t.userId, t.readAt)],
+);
+
 export const jobTags = pgTable(
   'job_tags',
   {

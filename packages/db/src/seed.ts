@@ -116,7 +116,7 @@ export async function seedDemo(db: Db, { now = new Date(), password }: SeedOptio
   await db.transaction(async (tx) => {
     await tx.execute(sql`
       TRUNCATE access_log, preferred_crew, job_events, handover_photos, handovers, crew_positions, route_simulations,
-        share_links, job_tags, job_crew, job_stops, jobs, bookings,
+        share_links, sos_alerts, notifications, job_tags, job_crew, job_stops, jobs, bookings,
         settings, crew_profiles, client_places, client_profiles RESTART IDENTITY
     `);
 

@@ -36,3 +36,9 @@ export const areas: readonly Area[] = [
 export function findArea(key: string): Area | undefined {
   return areas.find((a) => a.key === key);
 }
+
+/** The listed area nearest to a point, for a readable place name such as "Jalan Tun Razak". */
+export function nearestArea(lat: number, lng: number): Area {
+  const d = (a: Area) => (a.lat - lat) ** 2 + ((a.lng - lng) * Math.cos((lat * Math.PI) / 180)) ** 2;
+  return areas.reduce((best, a) => (d(a) < d(best) ? a : best), areas[0]!);
+}

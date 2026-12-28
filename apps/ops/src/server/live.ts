@@ -32,6 +32,7 @@ const {
   crewProfiles,
   users,
   accessLog,
+  sosAlerts,
 } = schema;
 const LIVE_LIST: JobStatus[] = ['en_route', 'handover', 'in_progress'];
 /** Phones report every ~10 s; closer reports are dropped to keep the table small. */
@@ -74,7 +75,13 @@ export async function reportPosition(
       at,
     });
   }
-  return { ok: true, tracking: !!live, job: live?.code ?? null };
+  // During an open SOS the phone keeps reporting, job or not.
+  const [sos] = await db
+    .select({ id: sosAlerts.id })
+    .from(sosAlerts)
+    .where(and(eq(sosAlerts.raisedBy, viewer.userId), isNull(sosAlerts.resolvedAt), isNull(sosAlerts.cancelledAt)))
+    .limit(1);
+  return { ok: true, tracking: !!live || !!sos, job: live?.code ?? null };
 }
 
 /** The newest reported position of a crew member, preferring reports filed under this job. */

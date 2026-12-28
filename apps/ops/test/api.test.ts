@@ -21,9 +21,16 @@ import { GET as liveRoute } from '@/app/api/v1/jobs/[id]/live/route';
 import { POST as shareRoute } from '@/app/api/v1/jobs/[id]/share/route';
 import { DELETE as stopSimRoute, POST as simRoute } from '@/app/api/v1/jobs/[id]/simulation/route';
 import { GET as sharedRoute } from '@/app/api/v1/share/[token]/route';
+import { POST as raiseSosRoute } from '@/app/api/v1/sos/route';
+import { GET as mySosRoute } from '@/app/api/v1/sos/mine/route';
+import { POST as cancelSosRoute } from '@/app/api/v1/sos/[id]/cancel/route';
+import { POST as ackSosRoute } from '@/app/api/v1/sos/[id]/acknowledge/route';
+import { POST as resolveSosRoute } from '@/app/api/v1/sos/[id]/resolve/route';
+import { GET as noticesRoute, POST as readNoticesRoute } from '@/app/api/v1/me/notifications/route';
+import { openSosAlerts } from '@/server/sos';
 import { GET as listBookings, POST as postBooking } from '@/app/api/v1/bookings/route';
 import { getDbHandle } from '@/server/db';
-import type { JobView, LiveTrip, SharedTrip } from '@perisai/shared';
+import type { AppNotification, JobView, LiveTrip, SharedTrip, SosStatus } from '@perisai/shared';
 import { randomUUID } from 'node:crypto';
 
 const PASSWORD = 'test-password-1';
@@ -70,7 +77,7 @@ beforeAll(async () => {
   tokens.aisyah = await signIn('aisyah', 'ops');
   tokens.sofia = await signIn('sofia', 'client');
   tokens.lim = await signIn('lim', 'client');
-  for (const key of ['hafiz', 'daniel', 'nurul', 'faizal', 'rahman']) tokens[key] = await signIn(key, 'crew');
+  for (const key of ['hafiz', 'daniel', 'nurul', 'faizal', 'rahman', 'kumar']) tokens[key] = await signIn(key, 'crew');
 });
 
 beforeEach(() => {
@@ -824,5 +831,91 @@ describe('live location', () => {
     const lim = await share(tokens.lim, 'J-0500'); // done this morning
     expect((await shared(lim.body.path)).status).toBe(410);
     expect((await shared('/share/not-a-real-token-at-all-123')).status).toBe(404);
+  });
+});
+
+describe('SOS and notices', () => {
+  const raise = async (token: string, body: Record<string, unknown> = {}) => {
+    const res = await raiseSosRoute(req('/api/v1/sos', { method: 'POST', token, body: JSON.stringify(body) }));
+    return { status: res.status, body: (await res.json()) as { sos: SosStatus } };
+  };
+  const act = async (route: typeof ackSosRoute, token: string, id: string) => {
+    const res = await route(req(`/api/v1/sos/${id}/x`, { method: 'POST', token }), { params: Promise.resolve({ id }) });
+    return { status: res.status, body: (await res.json()) as { sos: SosStatus } };
+  };
+  const notices = async (token: string) =>
+    ((await (await noticesRoute(req('/api/v1/me/notifications', { token }))).json()) as { notifications: AppNotification[] })
+      .notifications;
+  const report = async (token: string) => {
+    const res = await locationRoute(req('/api/v1/me/location', { method: 'POST', token, body: JSON.stringify({ lat: 3.16, lng: 101.72 }) }));
+    return ((await res.json()) as { tracking: boolean }).tracking;
+  };
+  let kumarSos = '';
+
+  it('lets crew raise an SOS on their job; a second press returns the same alert', async () => {
+    const first = await raise(tokens.kumar, { job: 'J-0512', lat: 3.161, lng: 101.719 });
+    expect(first.status).toBe(201);
+    expect(first.body.sos).toMatchObject({ state: 'sent', jobCode: 'J-0512' });
+    kumarSos = first.body.sos.id;
+    expect((await raise(tokens.kumar, { job: 'J-0512' })).body.sos.id).toBe(kumarSos);
+    const open = await openSosAlerts(db());
+    expect(open.find((a) => a.id === kumarSos)).toMatchObject({ who: 'Kumar S.', place: 'Jalan Tun Razak', state: 'sent' });
+  });
+
+  it("refuses an SOS on someone else's job, and logs it", async () => {
+    expect((await raise(tokens.daniel, { job: 'J-0512' })).status).toBe(403);
+    expect(await lastLog()).toMatchObject({ action: 'blocked', entityId: 'J-0512' });
+    expect((await raise(tokens.aisyah, {})).status).toBe(403);
+  });
+
+  it('lets crew raise an SOS without a job, keeps their location going, and cancel a mistaken press', async () => {
+    const sos = await raise(tokens.daniel);
+    expect(sos.body.sos).toMatchObject({ state: 'sent', jobCode: null });
+    expect(await report(tokens.daniel)).toBe(true);
+    const cancelled = await act(cancelSosRoute, tokens.daniel, sos.body.sos.id);
+    expect(cancelled.body.sos.state).toBe('cancelled');
+    vi.setSystemTime(new Date(DEMO_NOW.getTime() + 10_000));
+    expect(await report(tokens.daniel)).toBe(false);
+  });
+
+  it('lets a client raise an emergency on their own trip under way only', async () => {
+    const sofia = await raise(tokens.sofia, { job: 'J-0509' });
+    expect(sofia.status).toBe(201);
+    expect(sofia.body.sos.state).toBe('sent');
+    expect((await raise(tokens.lim, { job: 'J-0509' })).status).toBe(403);
+    await act(resolveSosRoute, tokens.aisyah, sofia.body.sos.id);
+  });
+
+  it('lets only ops acknowledge; the two nearest free crew go as backup and everyone is told', async () => {
+    expect((await act(ackSosRoute, tokens.kumar, kumarSos)).status).toBe(403);
+    const ack = await act(ackSosRoute, tokens.aisyah, kumarSos);
+    expect(ack.status).toBe(200);
+    expect(ack.body.sos).toMatchObject({ state: 'acknowledged', acknowledgedBy: 'Aisyah' });
+    expect(ack.body.sos.backup).toHaveLength(2);
+    expect(ack.body.sos.backup.map((b) => b.name)).not.toContain('Kumar S.');
+    const kumarNotices = await notices(tokens.kumar);
+    expect(kumarNotices[0]).toMatchObject({ kind: 'sos_acknowledged', jobCode: 'J-0512' });
+    expect(kumarNotices[0]!.body).toContain(ack.body.sos.backup[0]!.name);
+    expect((await act(cancelSosRoute, tokens.kumar, kumarSos)).status).toBe(409);
+    const mine = (await (await mySosRoute(req('/api/v1/sos/mine', { token: tokens.kumar }))).json()) as { sos: SosStatus };
+    expect(mine.sos).toMatchObject({ id: kumarSos, state: 'acknowledged' });
+  });
+
+  it('lets ops resolve the alert, which leaves the open list', async () => {
+    const done = await act(resolveSosRoute, tokens.aisyah, kumarSos);
+    expect(done.body.sos.state).toBe('resolved');
+    expect((await openSosAlerts(db())).some((a) => a.id === kumarSos)).toBe(false);
+    expect((await notices(tokens.kumar)).some((n) => n.kind === 'sos_resolved')).toBe(true);
+  });
+
+  it('tells crew about a new job and the client when crew are on the way, until read', async () => {
+    // Earlier tests assigned Hafiz to a job and moved it on the way.
+    const hafiz = await notices(tokens.hafiz);
+    expect(hafiz.some((n) => n.kind === 'job_assigned' && n.title.startsWith('New job J-'))).toBe(true);
+    const sofia = await notices(tokens.sofia);
+    const onTheWay = sofia.find((n) => n.kind === 'crew_on_the_way');
+    expect(onTheWay?.title).toBe('Hafiz is on the way');
+    await readNoticesRoute(req('/api/v1/me/notifications', { method: 'POST', token: tokens.sofia, body: JSON.stringify({ ids: sofia.map((n) => n.id) }) }));
+    expect(await notices(tokens.sofia)).toHaveLength(0);
   });
 });

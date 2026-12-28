@@ -113,3 +113,28 @@ export function nextStopIndex(stops: LatLng[], position: LatLng, pickedUp: boole
   }
   return best;
 }
+
+/** How many crew go to help when ops acknowledges an SOS. */
+export const BACKUP_TEAM_SIZE = 2;
+
+export interface BackupCandidate {
+  id: string;
+  name: string;
+  position: LatLng;
+}
+
+/**
+ * The backup team for an SOS: the nearest available crew members, with how
+ * long each needs to get there. The caller passes only crew who are on duty and
+ * free (not the person in trouble, not on a job).
+ */
+export function pickBackup(
+  candidates: BackupCandidate[],
+  at: LatLng,
+  size = BACKUP_TEAM_SIZE,
+): { id: string; name: string; etaMinutes: number; km: number }[] {
+  return candidates
+    .map((c) => ({ id: c.id, name: c.name, km: distanceKm(c.position, at), etaMinutes: etaMinutes(c.position, at) }))
+    .sort((a, b) => a.km - b.km)
+    .slice(0, size);
+}

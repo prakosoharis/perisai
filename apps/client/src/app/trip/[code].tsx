@@ -1,6 +1,7 @@
 import { formatTime, t, type JobView, type LiveTrip } from '@perisai/shared';
 import {
   Avatar,
+  confirmAsync,
   Button,
   Card,
   colors,
@@ -56,6 +57,22 @@ export default function LiveTripScreen() {
     ? Math.max(0, Math.round((now - new Date(trip.position.at).getTime()) / 1000))
     : null;
   const fresh = age !== null && age < STALE_SECONDS;
+
+  async function emergency() {
+    const ok = await confirmAsync(
+      t('sos.confirmTitle'),
+      t('sos.confirmBody'),
+      t('sos.confirmOk'),
+      t('sos.confirmCancel'),
+    );
+    if (!ok) return;
+    try {
+      await api.raiseSos({ job: code });
+      router.push('/sos');
+    } catch {
+      notify(t('sos.failed'), t('live.emergencyBody'));
+    }
+  }
 
   async function shareTrip() {
     const { url } = await api.shareTrip(code);
@@ -205,7 +222,7 @@ export default function LiveTripScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t('live.emergency')}
-              onPress={() => notify(t('live.emergencyTitle'), t('live.emergencyBody'))}
+              onPress={emergency}
               style={({ pressed }) => [styles.emergency, pressed && { opacity: 0.8 }]}
             >
               <Text style={styles.emergencyText}>{t('live.emergency')}</Text>
