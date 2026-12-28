@@ -12,8 +12,8 @@ const LINKS = {
   expoGoAndroid: 'https://play.google.com/store/apps/details?id=host.exp.exponent',
   client: {
     expoGo: 'exp://u.expo.dev/666f3c21-fd0f-4d09-ba11-658f650f5558?channel-name=expo-go',
-    // The APK file itself (build d0953d1d), so Android downloads the app instead of opening an Expo page.
-    apk: 'https://expo.dev/artifacts/eas/P6EgWwOdHFZ7UWlzzKs7b1VuGSrfs9mWlwvZ09XpUAk.apk',
+    // The APK file itself (build 5b8b464b), so Android downloads the app instead of opening an Expo page.
+    apk: 'https://expo.dev/artifacts/eas/KNXqyvhxXMWo4WoOw0nVK3K014xHkyUFoCLstMzSqLM.apk',
   },
   crew: {
     expoGo: 'exp://u.expo.dev/8148b33f-e7a4-403f-bb3a-1902c0333429?channel-name=expo-go',
