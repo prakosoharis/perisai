@@ -105,3 +105,20 @@ Answers to the open questions from the handoff review (agreed 26 Dec 2026). SPEC
 | 6 | Crew SOS and clients | A crew SOS is not shown to the client, to avoid alarm; clients see only the emergency they raised. |
 
 - **Dashboard:** a red banner on every dashboard page (amber once acknowledged, with the backup team and Resolve), a short alarm sound for each new SOS (once the page has been clicked), a red marker on the live map, an SOS chip and filter in the jobs table. The dashboard now refreshes every 5 s on every page.
+
+## Milestone 7: meet your driver, trip complete, invoice, FPX, rating (defaults agreed with the owner)
+
+| # | Topic | Choice |
+|---|---|---|
+| 1 | Meet your driver | Shown once ops assigns crew (the booking is confirmed): name, role, short bio, years in security work and with the company, certifications and languages. No ratings, ever. The client gets a "crew confirmed" notice that opens it. |
+| 2 | Car return | Jobs with the client's car end with four return photos (front, rear, left, right), odometer, fuel and any new marks; confirming it completes the job. "Complete job" is refused with `return_first` for these jobs. Jobs without a car still end with "Complete job". |
+| 3 | Parking and tolls | Crew add them during the job, with an optional receipt photo (RM 0.10 to RM 1,000 each). They are passed on at cost on the invoice. |
+| 4 | Invoice | Issued once, automatically, when a job is completed: booked hours (at least the minimum) plus overtime past the booked end in 30-minute steps after a 5-minute grace, or the single-trip price, plus parking and tolls. Repeat plans are billed as a plan, so their trips get no invoice ("Covered by your monthly plan"). Line labels are frozen on the invoice. |
+| 5 | PDF | Made on the server with pdf-lib. The apps get a signed link that works for 5 minutes and open it in the phone's browser, so no new native module is needed. Every download goes to the access log. The dashboard opens it with the ops session. |
+| 6 | FPX | Mocked: bank list, a stand-in bank page and a receipt with an `FPX-DEMO-` reference. Every step says "Demo payment, no money moves", and no bank sign-in is ever asked for. Only the client the invoice belongs to can pay; paying twice returns the first payment. |
+| 7 | Rating | One rating (1 to 5 stars, optional comment) per finished trip, from its client. It is stored for ops only and never shown on crew profiles. |
+| 8 | Preferred driver | A toggle on Trip complete; it feeds the match score from milestone 3. |
+| 9 | "Emailed to you" | The design's "Emailed to you and your finance team" is shown as "Sent to your Perisai account", since the demo sends no email. |
+
+- **Seed:** a finished trip J-0495 for Sofia yesterday (Hafiz, 5 h, three parking receipts, invoice INV-MMDD-021 for RM 424.00, unpaid) so Trip complete and FPX can be shown at once.
+- **Dashboard:** "Invoices and payroll" lists invoices (status, PDF) and crew pay for completed jobs over the last 30 days. The Revenue today KPI links to it with today's invoice count.

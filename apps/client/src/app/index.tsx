@@ -57,42 +57,71 @@ function NextBooking() {
   const { api } = useAuth();
   const { data } = useLive(() => api.bookings(), 10_000);
   const next = data?.bookings.find((b) => b.next);
-  if (!next?.next) return null;
-  const who = next.next.crew.length ? next.next.crew.join(', ') : t(`bookingStatus.${next.status}`);
-  return (
+  const due = data?.past.find((p) => p.invoice?.status === 'unpaid');
+  const dueStrip = due?.invoice ? (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${t('client.next')}: ${t(`services.${next.service}`)}, ${formatRange(next.next.startsAt, next.next.endsAt)}, ${who}`}
-      onPress={() =>
-        router.push(
-          ['en_route', 'handover', 'in_progress'].includes(next.next!.status)
-            ? `/trip/${next.next!.code}`
-            : `/job/${next.next!.code}`,
-        )
-      }
+      accessibilityLabel={`${t('client.invoiceDue', { number: due.invoice.number, total: formatMoney(due.invoice.total) })}, ${t('client.unpaid')}`}
+      onPress={() => router.push(`/complete/${due.code}`)}
       style={({ pressed }) => [styles.next, pressed && { opacity: 0.8 }]}
     >
       <View style={styles.nextText}>
         <Text variant="label" color={colors.brass}>
-          {t('client.next')}
+          {t('client.unpaid')}
         </Text>
         <Text variant="bodyStrong" numberOfLines={1}>
-          {`${t(`services.${next.service}`)} · ${formatRange(next.next.startsAt, next.next.endsAt)}`}
-        </Text>
-        <Text variant="caption" muted numberOfLines={1}>
-          {who}
+          {t('client.invoiceDue', {
+            number: due.invoice.number,
+            total: formatMoney(due.invoice.total),
+          })}
         </Text>
       </View>
-      <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-        <Path
-          d="M9 5l7 7l-7 7"
-          stroke={colors.muted}
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </Svg>
+      <Text variant="bodyStrong" color={colors.brass}>
+        {t('client.payNow')}
+      </Text>
     </Pressable>
+  ) : null;
+  if (!next?.next) return dueStrip;
+  const who = next.next.crew.length ? next.next.crew.join(', ') : t(`bookingStatus.${next.status}`);
+  return (
+    <>
+      {dueStrip}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${t('client.next')}: ${t(`services.${next.service}`)}, ${formatRange(next.next.startsAt, next.next.endsAt)}, ${who}`}
+        onPress={() =>
+          router.push(
+            ['en_route', 'handover', 'in_progress'].includes(next.next!.status)
+              ? `/trip/${next.next!.code}`
+              : next.next!.crew.length
+                ? `/meet/${next.next!.code}`
+                : `/job/${next.next!.code}`,
+          )
+        }
+        style={({ pressed }) => [styles.next, pressed && { opacity: 0.8 }]}
+      >
+        <View style={styles.nextText}>
+          <Text variant="label" color={colors.brass}>
+            {t('client.next')}
+          </Text>
+          <Text variant="bodyStrong" numberOfLines={1}>
+            {`${t(`services.${next.service}`)} · ${formatRange(next.next.startsAt, next.next.endsAt)}`}
+          </Text>
+          <Text variant="caption" muted numberOfLines={1}>
+            {who}
+          </Text>
+        </View>
+        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+          <Path
+            d="M9 5l7 7l-7 7"
+            stroke={colors.muted}
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </Svg>
+      </Pressable>
+    </>
   );
 }
 

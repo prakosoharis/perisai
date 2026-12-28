@@ -1,4 +1,12 @@
-import { formatMoney, formatRange, t, type BookingSummary } from '@perisai/shared';
+import {
+  formatDay,
+  formatMoney,
+  formatRange,
+  formatTime,
+  t,
+  type BookingSummary,
+  type PastTrip,
+} from '@perisai/shared';
 import { Card, colors, Screen, space, Text, TopBar, useAuth, useLive } from '@perisai/ui';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -34,6 +42,45 @@ function BookingCard({ b }: { b: BookingSummary }) {
   );
 }
 
+function PastCard({ p }: { p: PastTrip }) {
+  const status = p.invoice
+    ? p.invoice.status === 'paid'
+      ? t('client.paid')
+      : t('client.unpaid')
+    : t('client.coveredByPlan');
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${t(`services.${p.service}`)}, ${p.code}, ${status}`}
+      onPress={() => router.push(`/complete/${p.code}`)}
+      style={({ pressed }) => pressed && { opacity: 0.85 }}
+    >
+      <Card highlight={p.invoice?.status === 'unpaid'}>
+        <View style={styles.between}>
+          <Text variant="bodyStrong">{t(`services.${p.service}`)}</Text>
+          <Text
+            variant="caption"
+            color={p.invoice?.status === 'unpaid' ? colors.brass : colors.green}
+          >
+            {status}
+          </Text>
+        </View>
+        <Text variant="caption" muted>
+          {`${formatDay(p.completedAt)}, ${formatTime(p.completedAt)} · ${p.code}`}
+        </Text>
+        {p.invoice ? (
+          <View style={styles.between}>
+            <Text variant="caption" muted>
+              {p.invoice.number}
+            </Text>
+            <Text variant="bodyStrong">{formatMoney(p.invoice.total)}</Text>
+          </View>
+        ) : null}
+      </Card>
+    </Pressable>
+  );
+}
+
 export default function Bookings() {
   const { api } = useAuth();
   const { data, error } = useLive(() => api.bookings(), 5000);
@@ -51,7 +98,13 @@ export default function Bookings() {
               key={b.id}
               accessibilityRole="button"
               accessibilityLabel={`${t(`services.${b.service}`)}, ${b.next.code}`}
-              onPress={() => router.push(`/job/${b.next!.code}`)}
+              onPress={() =>
+                router.push(
+                  b.next!.crew.length && b.next!.status === 'scheduled'
+                    ? `/meet/${b.next!.code}`
+                    : `/job/${b.next!.code}`,
+                )
+              }
               style={({ pressed }) => pressed && { opacity: 0.85 }}
             >
               <BookingCard b={b} />
@@ -65,11 +118,22 @@ export default function Bookings() {
           {error ? t('auth.network') : data ? t('client.noBookings') : t('common.loading')}
         </Text>
       )}
+      {data?.past.length ? (
+        <>
+          <Text variant="label" muted style={styles.section}>
+            {t('client.pastTrips')}
+          </Text>
+          {data.past.map((p) => (
+            <PastCard key={p.code} p={p} />
+          ))}
+        </>
+      ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  section: { marginTop: space.md },
   between: {
     flexDirection: 'row',
     justifyContent: 'space-between',

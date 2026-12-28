@@ -137,6 +137,11 @@ export function redactJobForViewer(
           fuel: job.handover.fuel,
           marks: job.handover.marks,
           confirmedAt: job.handover.confirmedAt?.toISOString() ?? null,
+          returnPhotos: job.handover.returnPhotos.map((p) => ({
+            slot: p.slot,
+            takenAt: p.takenAt.toISOString(),
+            path: `/api/v1/jobs/${job.code}/return-photos/${p.slot}?v=${p.takenAt.getTime()}`,
+          })),
         }
       : null,
   };

@@ -27,7 +27,12 @@ export interface JobProgress {
 }
 
 export type ProgressError =
-  'too_early' | 'wrong_status' | 'already_done' | 'handover_first' | 'photos_missing';
+  | 'too_early'
+  | 'wrong_status'
+  | 'already_done'
+  | 'handover_first'
+  | 'photos_missing'
+  | 'return_first';
 
 export type ProgressResult =
   { ok: true; event: JobEventType; status: JobStatus } | { ok: false; error: ProgressError };
@@ -63,6 +68,8 @@ export function applyCrewAction(job: JobProgress, action: CrewAction, now: Date)
       return { ok: true, event: 'checked_in', status: 'in_progress' };
     case 'complete':
       if (job.status !== 'in_progress') return { ok: false, error: 'wrong_status' };
+      // The client's car is photographed again at return; that step completes the job.
+      if (job.needsHandover) return { ok: false, error: 'return_first' };
       return { ok: true, event: 'completed', status: 'completed' };
   }
 }
@@ -81,9 +88,18 @@ export function confirmHandover(job: JobProgress): ProgressResult {
   return { ok: true, event: 'handover_confirmed', status: 'in_progress' };
 }
 
+/** Returning the car needs the four return photos; it completes the job. */
+export const RETURN_PHOTOS = 4;
+
+export function confirmReturn(job: Pick<JobProgress, 'status' | 'needsHandover'>, photos: number): ProgressResult {
+  if (!job.needsHandover || job.status !== 'in_progress') return { ok: false, error: 'wrong_status' };
+  if (photos < RETURN_PHOTOS) return { ok: false, error: 'photos_missing' };
+  return { ok: true, event: 'completed', status: 'completed' };
+}
+
 /** The buttons the crew app offers next, in order. The car handover has its own screen. */
-export function nextCrewActions(job: JobProgress, now: Date): (CrewAction | 'handover')[] {
-  const actions: (CrewAction | 'handover')[] = [];
+export function nextCrewActions(job: JobProgress, now: Date): (CrewAction | 'handover' | 'return')[] {
+  const actions: (CrewAction | 'handover' | 'return')[] = [];
   const has = (e: JobEventType) => job.events.includes(e);
   if (job.status === 'scheduled' && isRouteUnlocked(job.startsAt, now, brand.routeUnlockHours))
     actions.push('on_the_way');
@@ -96,6 +112,6 @@ export function nextCrewActions(job: JobProgress, now: Date): (CrewAction | 'han
   ) {
     actions.push('check_in');
   }
-  if (job.status === 'in_progress') actions.push('complete');
+  if (job.status === 'in_progress') actions.push(job.needsHandover ? 'return' : 'complete');
   return actions;
 }

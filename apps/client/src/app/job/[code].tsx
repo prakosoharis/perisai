@@ -14,6 +14,7 @@ import {
   useLive,
 } from '@perisai/ui';
 import { router, useLocalSearchParams } from 'expo-router';
+import { crewWord } from '@/lib/describe';
 import { StyleSheet, View } from 'react-native';
 
 function eventLabel(e: JobEventView, crewFirst: string): string {
@@ -66,6 +67,17 @@ export default function ClientJob() {
 
       {['en_route', 'handover', 'in_progress'].includes(job.status) ? (
         <Button label={t('live.viewLive')} onPress={() => router.push(`/trip/${job.code}`)} />
+      ) : job.status === 'completed' ? (
+        <Button
+          label={t('client.tripSummary')}
+          onPress={() => router.push(`/complete/${job.code}`)}
+        />
+      ) : job.status === 'scheduled' && job.crew.length ? (
+        <Button
+          label={t('client.meetCrew', { crew: crewWord(job.service) })}
+          kind="secondary"
+          onPress={() => router.push(`/meet/${job.code}`)}
+        />
       ) : null}
 
       {job.crew.length ? (

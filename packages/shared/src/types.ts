@@ -31,6 +31,9 @@ export type JobEventType =
 /** The six car handover photos, in the order crew take them. */
 export type HandoverSlot = 'front' | 'rear' | 'left' | 'right' | 'dashboard' | 'keys';
 export const HANDOVER_SLOTS: readonly HandoverSlot[] = ['front', 'rear', 'left', 'right', 'dashboard', 'keys'];
+/** Photos taken when the car is given back. */
+export type ReturnSlot = 'front' | 'rear' | 'left' | 'right';
+export const RETURN_SLOTS: readonly ReturnSlot[] = ['front', 'rear', 'left', 'right'];
 
 export type FuelLevel = 'empty' | 'quarter' | 'half' | 'three_quarters' | 'full';
 export const FUEL_LEVELS: readonly FuelLevel[] = ['empty', 'quarter', 'half', 'three_quarters', 'full'];
@@ -53,6 +56,8 @@ export interface HandoverView {
   /** Existing marks on the car, written by crew at handover. */
   marks: string | null;
   confirmedAt: string | null;
+  /** The four photos crew take when they give the car back. */
+  returnPhotos: { slot: ReturnSlot; takenAt: string; path: string }[];
 }
 
 /** The signed-in user, as returned by GET /api/v1/me. */
@@ -228,7 +233,15 @@ export interface SharedTrip {
 /** A notice shown as a banner in the apps (job assigned, crew on the way, SOS acknowledged). */
 export interface AppNotification {
   id: number;
-  kind: 'job_assigned' | 'crew_on_the_way' | 'crew_arrived' | 'sos_acknowledged' | 'sos_resolved' | 'backup_needed';
+  kind:
+    | 'job_assigned'
+    | 'crew_confirmed'
+    | 'crew_on_the_way'
+    | 'crew_arrived'
+    | 'trip_complete'
+    | 'sos_acknowledged'
+    | 'sos_resolved'
+    | 'backup_needed';
   title: string;
   body: string;
   /** Where tapping the banner goes. */
@@ -246,4 +259,77 @@ export interface SosStatus {
   /** The ops person who acknowledged it. */
   acknowledgedBy: string | null;
   backup: { name: string; etaMinutes: number }[];
+}
+
+/** A crew member as their client sees them after the booking is confirmed. No ratings, ever. */
+export interface CrewProfile {
+  id: string;
+  /** First name and initial, e.g. "Hafiz R.". */
+  name: string;
+  initials: string;
+  roleTitle: string;
+  bio: string;
+  yearsSecurity: number;
+  yearsCompany: number;
+  certifications: string[];
+  languages: string[];
+}
+
+export interface InvoiceView {
+  id: string;
+  number: string;
+  status: 'unpaid' | 'paid';
+  /** In sen. */
+  total: number;
+  issuedAt: string;
+  paidAt: string | null;
+  lines: { label: string; amount: number }[];
+}
+
+export interface ExpenseView {
+  id: number;
+  kind: 'parking' | 'toll';
+  /** In sen. */
+  amount: number;
+  /** API path of the receipt photo, if one was taken. */
+  receiptPath: string | null;
+  at: string;
+}
+
+/** Meet your driver and Trip complete, from GET /api/v1/jobs/{code}/summary (the booking client and ops). */
+export interface TripSummary {
+  code: string;
+  status: JobStatus;
+  service: ServiceKey;
+  mode: BookingModeKey;
+  startsAt: string;
+  endsAt: string;
+  completedAt: string | null;
+  /** Empty until ops assigns crew. */
+  crew: CrewProfile[];
+  returnReport: {
+    photos: { slot: ReturnSlot; takenAt: string; path: string }[];
+    odometerKm: number;
+    fuel: FuelLevel;
+    fuelAtHandover: FuelLevel | null;
+    newMarks: string | null;
+    keysHandedAt: string;
+    distanceKm: number | null;
+  } | null;
+  expenses: ExpenseView[];
+  invoice: InvoiceView | null;
+  /** The client's own rating of the trip (internal; never shown on profiles). */
+  rating: number | null;
+  /** The client marked the (first) crew member as preferred. */
+  preferred: boolean;
+  /** A repeat plan is billed as a plan, not per trip. */
+  coveredByPlan: boolean;
+}
+
+/** A recent finished trip in "My bookings". */
+export interface PastTrip {
+  code: string;
+  service: ServiceKey;
+  completedAt: string;
+  invoice: { number: string; status: 'unpaid' | 'paid'; total: number } | null;
 }

@@ -11,6 +11,10 @@ import type {
   SharedTrip,
   AppNotification,
   SosStatus,
+  TripSummary,
+  ExpenseView,
+  PastTrip,
+  ReturnSlot,
 } from './types';
 
 export class ApiError extends Error {
@@ -64,7 +68,7 @@ export function createApiClient({ baseUrl, getToken, fetchImpl = fetch }: ApiCli
     jobs: () => request<{ jobs: JobView[] }>('/jobs'),
     job: (id: string) => request<{ job: JobView }>(`/jobs/${encodeURIComponent(id)}`),
     bookingOptions: () => request<BookingOptions>('/booking-options'),
-    bookings: () => request<{ bookings: BookingSummary[] }>('/bookings'),
+    bookings: () => request<{ bookings: BookingSummary[]; past: PastTrip[] }>('/bookings'),
     createBooking: (input: BookingRequestInput) =>
       request<{ booking: BookingSummary }>('/bookings', { method: 'POST', body: JSON.stringify(input) }),
     crewAction: (code: string, action: CrewAction, coords?: { lat: number; lng: number }) =>
@@ -109,6 +113,47 @@ export function createApiClient({ baseUrl, getToken, fetchImpl = fetch }: ApiCli
     notifications: () => request<{ notifications: AppNotification[] }>('/me/notifications'),
     markNotificationsRead: (ids: number[]) =>
       request<{ ok: true }>('/me/notifications', { method: 'POST', body: JSON.stringify({ ids }) }),
+    tripSummary: (code: string) => request<{ summary: TripSummary }>(`/jobs/${encodeURIComponent(code)}/summary`),
+    expenses: (code: string) => request<{ expenses: ExpenseView[] }>(`/jobs/${encodeURIComponent(code)}/expenses`),
+    /** Adds parking or a toll; `receipt` as for handover photos. Amount in sen. */
+    addExpense: (
+      code: string,
+      input: { kind: 'parking' | 'toll'; amount: number },
+      receipt?: Blob | { uri: string; name: string; type: string },
+    ) => {
+      const form = new FormData();
+      form.append('kind', input.kind);
+      form.append('amount', String(input.amount));
+      if (receipt) form.append('receipt', receipt as Blob);
+      return request<{ expenses: ExpenseView[] }>(`/jobs/${encodeURIComponent(code)}/expenses`, { method: 'POST', body: form });
+    },
+    uploadReturnPhoto: (
+      code: string,
+      slot: ReturnSlot,
+      file: Blob | { uri: string; name: string; type: string },
+      meta: { takenAt: string; lat?: number; lng?: number },
+    ) => {
+      const form = new FormData();
+      form.append('photo', file as Blob);
+      form.append('takenAt', meta.takenAt);
+      if (meta.lat !== undefined && meta.lng !== undefined) {
+        form.append('lat', String(meta.lat));
+        form.append('lng', String(meta.lng));
+      }
+      return request<{ ok: true }>(`/jobs/${encodeURIComponent(code)}/return-photos/${slot}`, { method: 'PUT', body: form });
+    },
+    confirmReturn: (code: string, input: { odometerKm: number; fuel: FuelLevel; newMarks?: string }) =>
+      request<{ job: JobView }>(`/jobs/${encodeURIComponent(code)}/return`, { method: 'POST', body: JSON.stringify(input) }),
+    rateTrip: (code: string, input: { stars: number; comment?: string }) =>
+      request<{ ok: true }>(`/jobs/${encodeURIComponent(code)}/rating`, { method: 'POST', body: JSON.stringify(input) }),
+    setPreferred: (code: string, on: boolean) =>
+      request<{ preferred: boolean }>(`/jobs/${encodeURIComponent(code)}/preferred`, { method: 'POST', body: JSON.stringify({ on }) }),
+    invoicePdfLink: (id: string) => request<{ url: string }>(`/invoices/${encodeURIComponent(id)}/pdf-link`, { method: 'POST' }),
+    payInvoice: (id: string, bank: string) =>
+      request<{ invoice: { status: 'paid'; reference: string; paidAt: string } }>(`/invoices/${encodeURIComponent(id)}/pay`, {
+        method: 'POST',
+        body: JSON.stringify({ bank }),
+      }),
     setDuty: (onDuty: boolean) =>
       request<{ user: SessionUser }>('/me/duty', { method: 'POST', body: JSON.stringify({ onDuty }) }),
     /** Absolute URL for an API path such as a handover photo's `path`. */

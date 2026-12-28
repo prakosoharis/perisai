@@ -28,9 +28,18 @@ import { POST as ackSosRoute } from '@/app/api/v1/sos/[id]/acknowledge/route';
 import { POST as resolveSosRoute } from '@/app/api/v1/sos/[id]/resolve/route';
 import { GET as noticesRoute, POST as readNoticesRoute } from '@/app/api/v1/me/notifications/route';
 import { openSosAlerts } from '@/server/sos';
+import { GET as summaryRoute } from '@/app/api/v1/jobs/[id]/summary/route';
+import { POST as expenseRoute } from '@/app/api/v1/jobs/[id]/expenses/route';
+import { PUT as returnPhotoRoute } from '@/app/api/v1/jobs/[id]/return-photos/[slot]/route';
+import { POST as returnRoute } from '@/app/api/v1/jobs/[id]/return/route';
+import { POST as ratingRoute } from '@/app/api/v1/jobs/[id]/rating/route';
+import { POST as preferredRoute } from '@/app/api/v1/jobs/[id]/preferred/route';
+import { POST as pdfLinkRoute } from '@/app/api/v1/invoices/[id]/pdf-link/route';
+import { GET as pdfRoute } from '@/app/api/v1/invoices/[id]/pdf/route';
+import { POST as payRoute } from '@/app/api/v1/invoices/[id]/pay/route';
 import { GET as listBookings, POST as postBooking } from '@/app/api/v1/bookings/route';
 import { getDbHandle } from '@/server/db';
-import type { AppNotification, JobView, LiveTrip, SharedTrip, SosStatus } from '@perisai/shared';
+import type { AppNotification, JobView, LiveTrip, SharedTrip, SosStatus, TripSummary } from '@perisai/shared';
 import { randomUUID } from 'node:crypto';
 
 const PASSWORD = 'test-password-1';
@@ -699,8 +708,50 @@ describe('crew app: job flow, car handover and photos', () => {
     expect(done.body.job.handover!.photos).toHaveLength(6);
 
     expect((await progress(tokens.hafiz, code, 'check_in')).status).toBe(200);
-    const complete = await progress(tokens.hafiz, code, 'complete');
-    expect(complete.body.job.status).toBe('completed');
+
+    // Parking on the way, with a receipt photo; other crew cannot add to this job.
+    const addParking = async (token: string) => {
+      const form = new FormData();
+      form.set('kind', 'parking');
+      form.set('amount', '800');
+      form.set('receipt', new Blob([JPEG], { type: 'image/jpeg' }), 'receipt.jpg');
+      return expenseRoute(req(`/api/v1/jobs/${code}/expenses`, { method: 'POST', token, body: form }), {
+        params: Promise.resolve({ id: code }),
+      });
+    };
+    expect((await addParking(tokens.hafiz)).status).toBe(201);
+    expect((await addParking(tokens.daniel)).status).toBe(403);
+
+    // With the client's car, "complete" waits for the car return.
+    expect((await progress(tokens.hafiz, code, 'complete')).body.error?.code).toBe('return_first');
+    const returnBack = async () =>
+      returnRoute(
+        req(`/api/v1/jobs/${code}/return`, { method: 'POST', token: tokens.hafiz, body: JSON.stringify({ odometerKm: 41_290, fuel: 'half' }) }),
+        { params: Promise.resolve({ id: code }) },
+      );
+    expect((await returnBack()).status).toBe(409); // photos first
+    for (const slot of ['front', 'rear', 'left', 'right']) {
+      const form = new FormData();
+      form.set('photo', new Blob([JPEG], { type: 'image/jpeg' }), `${slot}.jpg`);
+      const res = await returnPhotoRoute(req(`/api/v1/jobs/${code}/return-photos/${slot}`, { method: 'PUT', token: tokens.hafiz, body: form }), {
+        params: Promise.resolve({ id: code, slot }),
+      });
+      expect(res.status).toBe(200);
+    }
+    expect((await openJob(tokens.hafiz, code)).body.job.handover?.returnPhotos.map((p) => p.slot)).toEqual(['front', 'rear', 'left', 'right']);
+    const back = await returnBack();
+    expect(back.status).toBe(200);
+    expect(((await back.json()) as { job: JobView }).job.status).toBe('completed');
+
+    const summary = (await (await summaryRoute(req(`/api/v1/jobs/${code}/summary`, { token: tokens.sofia }), {
+      params: Promise.resolve({ id: code }),
+    })).json()) as { summary: TripSummary };
+    expect(summary.summary.returnReport).toMatchObject({ odometerKm: 41_290, fuel: 'half', distanceKm: 40 });
+    expect(summary.summary.invoice?.lines.map((l) => l.label)).toEqual(['Private driver, 3 h x RM 80', 'Parking, receipt attached']);
+    expect(summary.summary.invoice?.total).toBe(3 * 8000 + 800);
+    const sofiaNotices = await db().select().from(schema.notifications).where(eq(schema.notifications.userId, stableId('sofia')));
+    expect(sofiaNotices.some((n) => n.kind === 'crew_confirmed')).toBe(true);
+    expect(sofiaNotices.some((n) => n.kind === 'trip_complete')).toBe(true);
 
     const asSofia = await openJob(tokens.sofia, code);
     expect(asSofia.body.job.events.map((e) => e.type)).toEqual([
@@ -917,5 +968,104 @@ describe('SOS and notices', () => {
     expect(onTheWay?.title).toBe('Hafiz is on the way');
     await readNoticesRoute(req('/api/v1/me/notifications', { method: 'POST', token: tokens.sofia, body: JSON.stringify({ ids: sofia.map((n) => n.id) }) }));
     expect(await notices(tokens.sofia)).toHaveLength(0);
+  });
+});
+
+describe('trip complete: profile, invoice, payment, rating, preferred driver', () => {
+  const summary = async (token: string, code = 'J-0495') => {
+    const res = await summaryRoute(req(`/api/v1/jobs/${code}/summary`, { token }), { params: Promise.resolve({ id: code }) });
+    return { status: res.status, body: (await res.json()) as { summary: TripSummary } };
+  };
+  const post = async (route: typeof ratingRoute, token: string, id: string, body?: unknown) => {
+    const res = await route(req(`/x/${id}`, { method: 'POST', token, body: body ? JSON.stringify(body) : undefined }), {
+      params: Promise.resolve({ id }),
+    });
+    return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+  };
+
+  it("shows Sofia yesterday's trip: her driver's profile without ratings, the return report and the invoice", async () => {
+    const { status, body } = await summary(tokens.sofia);
+    expect(status).toBe(200);
+    const s = body.summary;
+    expect(s.crew[0]).toMatchObject({ name: 'Hafiz R.', roleTitle: 'Licensed security driver', yearsSecurity: 9, yearsCompany: 5 });
+    expect(s.crew[0]!.certifications).toContain('KDN vetted');
+    expect(JSON.stringify(s.crew)).not.toMatch(/rating|stars|phone/i);
+    expect(s.returnReport).toMatchObject({ odometerKm: 31_908, distanceKm: 38, fuel: 'three_quarters', newMarks: null });
+    expect(s.returnReport!.photos).toHaveLength(4);
+    expect(s.expenses).toHaveLength(3);
+    expect(s.invoice).toMatchObject({ status: 'unpaid', total: 42_400 });
+    expect(s.invoice!.lines.map((l) => l.label)).toEqual(['Private driver, 5 h x RM 80', 'Parking at 3 stops, receipts attached']);
+  });
+
+  it('keeps the summary to the client who booked and ops, and logs others', async () => {
+    expect((await summary(tokens.lim)).status).toBe(403);
+    expect(await lastLog()).toMatchObject({ action: 'blocked', entityId: 'J-0495' });
+    expect((await summary(tokens.hafiz)).status).toBe(403);
+    expect((await summary(tokens.aisyah)).status).toBe(200);
+  });
+
+  it('opens the invoice PDF through a short-lived link, and logs every download', async () => {
+    const { body } = await summary(tokens.sofia);
+    const id = body.summary.invoice!.id;
+    expect((await post(pdfLinkRoute, tokens.lim, id)).status).toBe(403);
+    const link = await post(pdfLinkRoute, tokens.sofia, id);
+    const url = new URL(link.body.url as string);
+    const open = (u: URL) => pdfRoute(req(u.pathname + u.search), { params: Promise.resolve({ id }) });
+    const pdf = await open(url);
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers.get('content-type')).toBe('application/pdf');
+    expect(new TextDecoder().decode((await pdf.arrayBuffer()).slice(0, 5))).toBe('%PDF-');
+    expect(await lastLog()).toMatchObject({ action: 'invoice_download', actorLabel: 'Sofia A.', outcome: 'allowed' });
+    url.searchParams.set('sig', 'forged');
+    expect((await open(url)).status).toBe(410);
+    const asOps = await pdfRoute(req(`/api/v1/invoices/${id}/pdf`, { token: tokens.aisyah }), { params: Promise.resolve({ id }) });
+    expect(asOps.status).toBe(200);
+  });
+
+  it('pays with mocked FPX once; only the client pays', async () => {
+    const id = (await summary(tokens.sofia)).body.summary.invoice!.id;
+    expect((await post(payRoute, tokens.lim, id, { bank: 'Maybank2u' })).status).toBe(403);
+    expect((await post(payRoute, tokens.aisyah, id, { bank: 'Maybank2u' })).status).toBe(403);
+    expect((await post(payRoute, tokens.sofia, id, { bank: 'Not a bank' })).status).toBe(400);
+    const paid = await post(payRoute, tokens.sofia, id, { bank: 'Maybank2u' });
+    expect(paid.status).toBe(200);
+    const ref = (paid.body.invoice as { reference: string }).reference;
+    expect(ref).toMatch(/^FPX-DEMO-[0-9A-F]{8}$/);
+    expect(((await post(payRoute, tokens.sofia, id, { bank: 'CIMB Clicks' })).body.invoice as { reference: string }).reference).toBe(ref);
+    expect((await summary(tokens.sofia)).body.summary.invoice!.status).toBe('paid');
+  });
+
+  it('takes one rating per finished trip, from its client only', async () => {
+    expect((await post(ratingRoute, tokens.sofia, 'J-0509', { stars: 5 })).status).toBe(409); // not finished
+    expect((await post(ratingRoute, tokens.lim, 'J-0495', { stars: 1 })).status).toBe(403);
+    expect((await post(ratingRoute, tokens.sofia, 'J-0495', { stars: 5, comment: 'Lovely, on time' })).status).toBe(201);
+    expect((await post(ratingRoute, tokens.sofia, 'J-0495', { stars: 4 })).status).toBe(409);
+    expect((await summary(tokens.sofia)).body.summary.rating).toBe(5);
+  });
+
+  it('saves and removes the preferred driver', async () => {
+    expect((await summary(tokens.sofia)).body.summary.preferred).toBe(true); // seeded
+    expect((await post(preferredRoute, tokens.sofia, 'J-0495', { on: false })).body).toEqual({ preferred: false });
+    expect((await summary(tokens.sofia)).body.summary.preferred).toBe(false);
+    await post(preferredRoute, tokens.sofia, 'J-0495', { on: true });
+    expect((await summary(tokens.sofia)).body.summary.preferred).toBe(true);
+    expect((await post(preferredRoute, tokens.lim, 'J-0495', { on: true })).status).toBe(403);
+  });
+
+  it('issues an invoice when a job without a car is completed', async () => {
+    const res = await progressRoute(req('/api/v1/jobs/J-0507/progress', { method: 'POST', token: tokens.rahman, body: JSON.stringify({ action: 'complete' }) }), {
+      params: Promise.resolve({ id: 'J-0507' }),
+    });
+    expect(res.status).toBe(200);
+    const [job] = await db().select().from(schema.jobs).where(eq(schema.jobs.code, 'J-0507'));
+    const [invoice] = await db().select().from(schema.invoices).where(eq(schema.invoices.jobId, job!.id));
+    expect(invoice).toMatchObject({ status: 'unpaid' });
+    expect(invoice!.lines[0]!.label).toMatch(/^Close protection, \d+(\.\d)? h x RM 150$/);
+  });
+
+  it("lists finished trips in the client's bookings", async () => {
+    const res = await listBookings(req('/api/v1/bookings', { token: tokens.sofia }));
+    const body = (await res.json()) as { past: { code: string; invoice: { status: string } | null }[] };
+    expect(body.past.find((p) => p.code === 'J-0495')?.invoice?.status).toBe('paid');
   });
 });

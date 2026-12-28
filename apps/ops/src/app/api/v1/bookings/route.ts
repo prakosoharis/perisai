@@ -2,6 +2,7 @@ import { bookingRequestSchema, type BookingIssueBody } from '@perisai/shared';
 import { logAccess } from '@/server/access-log';
 import { viewerFromRequest } from '@/server/auth';
 import { createBooking, listBookingsForClient } from '@/server/bookings';
+import { pastTrips } from '@/server/trip';
 import { getDb } from '@/server/db';
 import { apiError, clientIp, json, unauthorized } from '@/server/http';
 
@@ -13,7 +14,8 @@ export async function GET(req: Request) {
   const viewer = await viewerFromRequest(db, req);
   if (!viewer) return unauthorized();
   if (viewer.role !== 'client') return apiError(403, 'forbidden', 'Only clients have bookings.');
-  return json({ bookings: await listBookingsForClient(db, viewer) });
+  const [bookings, past] = await Promise.all([listBookingsForClient(db, viewer), pastTrips(db, viewer)]);
+  return json({ bookings, past });
 }
 
 /**

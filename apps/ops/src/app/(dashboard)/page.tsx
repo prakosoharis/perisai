@@ -8,6 +8,7 @@ import { assignPanel, needsCrewQueue } from '@/server/assign';
 import { LIVE, protectionFacts, recentAccessLog, todayKpis } from '@/server/dashboard';
 import { requireOps } from '@/server/dashboard-session';
 import { getDb } from '@/server/db';
+import { invoicesIssuedSince } from '@/server/invoices';
 import { listJobsForViewer } from '@/server/jobs';
 import { crewMap } from '@/server/live';
 import { openSosAlerts } from '@/server/sos';
@@ -49,11 +50,12 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const jobs = allJobs.filter((j) => new Date(j.startsAt).getTime() < until);
   const todayJobs = jobs.filter((j) => formatDay(j.startsAt) === today);
   const selected = params.assign && /^J-\d{4,}$/.test(params.assign) ? params.assign : queue[0]?.code;
-  const [kpis, panel, map, sos] = await Promise.all([
+  const [kpis, panel, map, sos, invoicedToday] = await Promise.all([
     todayKpis(db, todayJobs),
     selected ? assignPanel(db, selected, now) : null,
     crewMap(db, now),
     openSosAlerts(db),
+    invoicesIssuedSince(db, klAt(now, 0, '00:00')),
   ]);
   const sosJobs = new Set(sos.map((a) => a.jobCode).filter(Boolean));
   const facts = protectionFacts(todayJobs);
@@ -101,7 +103,12 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         <div className="kpi">
           <div className="kpi-label">Revenue today</div>
           <div className="kpi-value">{formatMoney(kpis.revenueToday, { whole: true })}</div>
-          <div className="kpi-sub">From {kpis.jobsToday} jobs, sample rates</div>
+          <div className="kpi-sub">
+            From {kpis.jobsToday} jobs, sample rates ·{' '}
+            <Link href="/invoices">
+              {invoicedToday} {invoicedToday === 1 ? 'invoice' : 'invoices'} issued
+            </Link>
+          </div>
         </div>
       </section>
 

@@ -400,6 +400,13 @@ export async function assignCrew(
         area: job.pickupArea,
         count: assigned.length - 1,
       };
+      const [person] = await tx.select({ name: users.displayName }).from(users).where(eq(users.id, crewId));
+      await notify(tx, [job.clientUserId], {
+        kind: 'crew_confirmed',
+        title: t('notices.crewConfirmedTitle', { crew: t(`book.crewWord.${job.service}`) }),
+        body: t('notices.crewConfirmedBody', { name: person?.name ?? '', when: vars.when }),
+        jobCode: job.code,
+      });
       await notify(tx, [crewId], {
         kind: 'job_assigned',
         title: t('notices.jobAssignedTitle', vars),

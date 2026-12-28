@@ -48,6 +48,9 @@ function Routes() {
         <Stack.Screen name="bookings" />
         <Stack.Screen name="job/[code]" />
         <Stack.Screen name="trip/[code]" />
+        <Stack.Screen name="meet/[code]" />
+        <Stack.Screen name="complete/[code]" />
+        <Stack.Screen name="pay/[code]" />
         <Stack.Screen name="sos" options={{ gestureEnabled: false }} />
         <Stack.Screen name="account" />
       </Stack.Protected>
@@ -70,7 +73,11 @@ function Routes() {
                 ? router.push(
                     n.kind === 'crew_on_the_way' || n.kind === 'crew_arrived'
                       ? `/trip/${n.jobCode}`
-                      : `/job/${n.jobCode}`,
+                      : n.kind === 'crew_confirmed'
+                        ? `/meet/${n.jobCode}`
+                        : n.kind === 'trip_complete'
+                          ? `/complete/${n.jobCode}`
+                          : `/job/${n.jobCode}`,
                   )
                 : undefined
           }

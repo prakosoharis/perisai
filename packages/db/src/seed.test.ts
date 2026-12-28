@@ -26,10 +26,10 @@ describe('demo seed', () => {
     expect(all.filter((c) => c.onDuty)).toHaveLength(11);
   });
 
-  it('creates the dashboard jobs, one of them waiting for crew', async () => {
+  it('creates the dashboard jobs (and yesterday\'s finished trip), one of them waiting for crew', async () => {
     const all = await handle.db.select().from(s.jobs);
     expect(all.map((j) => j.code).sort()).toEqual(
-      ['J-0500', 'J-0501', 'J-0503', 'J-0507', 'J-0509', 'J-0512', 'J-0516', 'J-0518', 'J-0520'].sort(),
+      ['J-0495', 'J-0500', 'J-0501', 'J-0503', 'J-0507', 'J-0509', 'J-0512', 'J-0516', 'J-0518', 'J-0520'].sort(),
     );
     expect(all.filter((j) => j.status === 'needs_crew').map((j) => j.code)).toEqual(['J-0516']);
     expect(all.filter((j) => j.status === 'in_progress')).toHaveLength(3);
@@ -68,7 +68,7 @@ describe('demo seed', () => {
 
     await seedDemo(handle.db, { now, password: 'test-password-1' });
 
-    expect(await handle.db.select().from(s.jobs)).toHaveLength(9);
+    expect(await handle.db.select().from(s.jobs)).toHaveLength(10);
     expect((await handle.db.select().from(s.accessLog)).map((l) => l.summary)).not.toContain('extra');
     expect(await handle.db.select().from(s.sessions)).toHaveLength(1);
   });
@@ -104,6 +104,16 @@ describe('demo seed', () => {
     expect(photos.every((p) => p.storagePath.startsWith('sample/'))).toBe(true);
     const [handover] = await handle.db.select().from(s.handovers).where(eq(s.handovers.jobId, job!.id));
     expect(handover).toMatchObject({ odometerKm: 31_870, fuel: 'full' });
+  });
+
+  it("finishes yesterday's J-0495 with a return report, receipts and an unpaid invoice like the design", async () => {
+    const [job] = await handle.db.select().from(s.jobs).where(eq(s.jobs.code, 'J-0495'));
+    const [ret] = await handle.db.select().from(s.carReturns).where(eq(s.carReturns.jobId, job!.id));
+    expect(ret).toMatchObject({ odometerKm: 31_908, fuel: 'three_quarters', newMarks: null });
+    const [invoice] = await handle.db.select().from(s.invoices).where(eq(s.invoices.jobId, job!.id));
+    expect(invoice).toMatchObject({ status: 'unpaid', total: 42_400 });
+    expect(invoice!.number).toMatch(/^INV-\d{4}-021$/);
+    expect(invoice!.lines.map((l) => l.label)).toEqual(['Private driver, 5 h x RM 80', 'Parking at 3 stops, receipts attached']);
   });
 
   it('refuses to seed without a proper password', async () => {

@@ -45,6 +45,8 @@ function Routes() {
         <Stack.Screen name="index" />
         <Stack.Screen name="job/[code]" />
         <Stack.Screen name="handover/[code]" />
+        <Stack.Screen name="return/[code]" />
+        <Stack.Screen name="expense/[code]" />
         <Stack.Screen name="sos" options={{ gestureEnabled: false }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>

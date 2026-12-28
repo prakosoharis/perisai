@@ -58,6 +58,9 @@ export const jobEventTypeEnum = pgEnum('job_event_type', [
 ]);
 export const handoverSlotEnum = pgEnum('handover_slot', ['front', 'rear', 'left', 'right', 'dashboard', 'keys']);
 export const fuelLevelEnum = pgEnum('fuel_level', ['empty', 'quarter', 'half', 'three_quarters', 'full']);
+export const returnSlotEnum = pgEnum('return_slot', ['front', 'rear', 'left', 'right']);
+export const expenseKindEnum = pgEnum('expense_kind', ['parking', 'toll']);
+export const invoiceStatusEnum = pgEnum('invoice_status', ['unpaid', 'paid']);
 
 export const users = pgTable('users', {
   id: id(),
@@ -382,6 +385,108 @@ export const notifications = pgTable(
   },
   (t) => [index('notifications_user_idx').on(t.userId, t.readAt)],
 );
+
+/** What crew recorded when giving the car back: odometer, fuel, any new marks, when the keys were handed over. */
+export const carReturns = pgTable('car_returns', {
+  jobId: uuid('job_id')
+    .primaryKey()
+    .references(() => jobs.id, { onDelete: 'cascade' }),
+  odometerKm: integer('odometer_km').notNull(),
+  fuel: fuelLevelEnum('fuel').notNull(),
+  /** Null means no new marks. */
+  newMarks: text('new_marks'),
+  keysHandedAt: ts('keys_handed_at').notNull(),
+  confirmedBy: uuid('confirmed_by').references(() => users.id),
+});
+
+/** The four photos of the car at return. Files are in private storage. */
+export const returnPhotos = pgTable(
+  'return_photos',
+  {
+    jobId: uuid('job_id')
+      .notNull()
+      .references(() => jobs.id, { onDelete: 'cascade' }),
+    slot: returnSlotEnum('slot').notNull(),
+    storagePath: text('storage_path').notNull(),
+    contentType: text('content_type').notNull(),
+    bytes: integer('bytes').notNull(),
+    takenAt: ts('taken_at').notNull(),
+    lat: doublePrecision('lat'),
+    lng: doublePrecision('lng'),
+    uploadedBy: uuid('uploaded_by').references(() => users.id),
+  },
+  (t) => [primaryKey({ columns: [t.jobId, t.slot] })],
+);
+
+/** Parking and tolls crew paid during a job, passed on to the client at cost. */
+export const jobExpenses = pgTable(
+  'job_expenses',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    jobId: uuid('job_id')
+      .notNull()
+      .references(() => jobs.id, { onDelete: 'cascade' }),
+    kind: expenseKindEnum('kind').notNull(),
+    /** In sen. */
+    amount: integer('amount').notNull(),
+    receiptPath: text('receipt_path'),
+    receiptType: text('receipt_type'),
+    addedBy: uuid('added_by').references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index('job_expenses_job_idx').on(t.jobId)],
+);
+
+/** Numbers for invoices (INV-1230-021). */
+export const invoiceSeq = pgSequence('invoice_seq', { startWith: 1 });
+
+/** One invoice per finished job (repeat plans are billed as a plan). Lines are frozen when issued. */
+export const invoices = pgTable('invoices', {
+  id: id(),
+  number: text('number').notNull().unique(),
+  jobId: uuid('job_id')
+    .notNull()
+    .unique()
+    .references(() => jobs.id, { onDelete: 'cascade' }),
+  clientUserId: uuid('client_user_id')
+    .notNull()
+    .references(() => users.id),
+  lines: jsonb('lines')
+    .$type<{ kind: string; label: string; quantity: number; unitPrice: number; amount: number }[]>()
+    .notNull(),
+  /** In sen. */
+  total: integer('total').notNull(),
+  status: invoiceStatusEnum('status').notNull().default('unpaid'),
+  issuedAt: ts('issued_at').notNull().defaultNow(),
+  paidAt: ts('paid_at'),
+});
+
+/** A payment against an invoice. In the demo FPX is mocked: no money moves. */
+export const payments = pgTable('payments', {
+  id: id(),
+  invoiceId: uuid('invoice_id')
+    .notNull()
+    .references(() => invoices.id, { onDelete: 'cascade' }),
+  method: text('method').notNull(),
+  bank: text('bank').notNull(),
+  reference: text('reference').notNull(),
+  /** In sen. */
+  amount: integer('amount').notNull(),
+  createdAt: createdAt(),
+});
+
+/** The client's rating of a finished trip. Internal only: never shown on crew profiles. */
+export const tripRatings = pgTable('trip_ratings', {
+  jobId: uuid('job_id')
+    .primaryKey()
+    .references(() => jobs.id, { onDelete: 'cascade' }),
+  clientUserId: uuid('client_user_id')
+    .notNull()
+    .references(() => users.id),
+  stars: integer('stars').notNull(),
+  comment: text('comment'),
+  createdAt: createdAt(),
+});
 
 export const jobTags = pgTable(
   'job_tags',

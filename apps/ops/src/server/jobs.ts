@@ -13,7 +13,7 @@ import { initials, klAt, type JobView } from '@perisai/shared';
 import { and, asc, eq, gte, inArray, or, type SQL } from 'drizzle-orm';
 import { logAccess } from './access-log';
 
-const { jobs, bookings, users, jobStops, jobCrew, jobTags, crewProfiles, jobEvents, handoverPhotos, handovers } = schema;
+const { jobs, bookings, users, jobStops, jobCrew, jobTags, crewProfiles, jobEvents, handoverPhotos, handovers, returnPhotos } = schema;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Loads full job records. Only server code sees these; always redact before responding. */
@@ -28,7 +28,7 @@ export async function loadJobRecords(db: Db, where?: SQL): Promise<JobRecord[]> 
   if (rows.length === 0) return [];
 
   const ids = rows.map((r) => r.job.id);
-  const [stops, crew, tags, events, photos, handoverRows] = await Promise.all([
+  const [stops, crew, tags, events, photos, handoverRows, backPhotos] = await Promise.all([
     db.select().from(jobStops).where(inArray(jobStops.jobId, ids)).orderBy(asc(jobStops.seq)),
     db
       .select({
@@ -55,6 +55,10 @@ export async function loadJobRecords(db: Db, where?: SQL): Promise<JobRecord[]> 
       .from(handoverPhotos)
       .where(inArray(handoverPhotos.jobId, ids)),
     db.select().from(handovers).where(inArray(handovers.jobId, ids)),
+    db
+      .select({ jobId: returnPhotos.jobId, slot: returnPhotos.slot, takenAt: returnPhotos.takenAt })
+      .from(returnPhotos)
+      .where(inArray(returnPhotos.jobId, ids)),
   ]);
 
   return rows.map(({ job, booking, client }) => ({
@@ -100,6 +104,7 @@ export async function loadJobRecords(db: Db, where?: SQL): Promise<JobRecord[]> 
           fuel: handoverRows.find((h) => h.jobId === job.id)?.fuel ?? null,
           marks: handoverRows.find((h) => h.jobId === job.id)?.marks ?? null,
           confirmedAt: handoverRows.find((h) => h.jobId === job.id)?.confirmedAt ?? null,
+          returnPhotos: backPhotos.filter((p) => p.jobId === job.id).map(({ slot, takenAt }) => ({ slot, takenAt })),
         }
       : null,
   }));

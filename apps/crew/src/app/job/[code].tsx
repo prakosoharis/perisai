@@ -1,5 +1,12 @@
-import { nextCrewActions } from '@perisai/rules';
-import { formatTime, t, type CrewAction, type JobView, type StringKey } from '@perisai/shared';
+import { isLive, nextCrewActions } from '@perisai/rules';
+import {
+  formatMoney,
+  formatTime,
+  t,
+  type CrewAction,
+  type JobView,
+  type StringKey,
+} from '@perisai/shared';
 import {
   Button,
   Card,
@@ -14,9 +21,9 @@ import {
   useAuth,
   useLive,
 } from '@perisai/ui';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as Location from 'expo-location';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { JobSummary } from '@/components/JobSummary';
@@ -103,6 +110,20 @@ export default function JobScreen() {
   const [message, setMessage] = useState<string | null>(null);
   const job = data?.job;
   const { raise: raiseSos, sending: sendingSos } = useRaiseSos(code);
+  const showExpenses = !!data && (isLive(data.job.status) || data.job.status === 'completed');
+  const { data: expenseData, refresh: refreshExpenses } = useLive(
+    () => api.expenses(code),
+    10_000,
+    showExpenses,
+  );
+  // Back from the add-expense or return screen: show what changed straight away.
+  useFocusEffect(
+    useCallback(() => {
+      void refresh();
+      if (showExpenses) void refreshExpenses();
+    }, [refresh, refreshExpenses, showExpenses]),
+  );
+  const expenses = expenseData?.expenses ?? [];
 
   async function act(action: CrewAction) {
     setBusy(true);
@@ -135,6 +156,7 @@ export default function JobScreen() {
   const arriveBy = formatTime(new Date(new Date(job.startsAt).getTime() - 15 * 60_000));
   const photos = job.handover?.photos.length ?? 0;
   const handoverDone = !!job.handover?.confirmedAt;
+  const returnCount = job.handover?.returnPhotos.length ?? 0;
 
   return (
     <Screen
@@ -145,7 +167,12 @@ export default function JobScreen() {
               {message}
             </Text>
           ) : null}
-          {primary && primary !== 'handover' ? (
+          {primary === 'return' ? (
+            <Button
+              label={t('crew.actions.return')}
+              onPress={() => router.push(`/return/${job.code}`)}
+            />
+          ) : primary && primary !== 'handover' ? (
             <Button
               label={t(`crew.actions.${primary}`)}
               loading={busy}
@@ -294,6 +321,70 @@ export default function JobScreen() {
         />
       ) : null}
       <ChecklistRow label={t('crew.checkIn')} done={has('checked_in')} />
+
+      {showExpenses ? (
+        <>
+          <View style={styles.sectionHead}>
+            <Text variant="label" muted>
+              {t('crew.expenses')}
+            </Text>
+            {isLive(job.status) ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('expense.title')}
+                onPress={() => router.push(`/expense/${job.code}`)}
+                hitSlop={8}
+                style={({ pressed }) => [styles.addButton, pressed && { opacity: 0.8 }]}
+              >
+                <Text variant="bodyStrong" color={colors.brass}>
+                  {`+ ${t('crew.expenseAdd')}`}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+          {expenses.length === 0 ? (
+            <Text variant="caption" muted>
+              {t('crew.expenseNone')}
+            </Text>
+          ) : (
+            <Card>
+              {expenses.map((e) => (
+                <View key={e.id} style={styles.expense}>
+                  <View style={styles.expenseText}>
+                    <Text>{t(`expense.kinds.${e.kind}`)}</Text>
+                    <Text variant="caption" muted>
+                      {`${formatTime(e.at)} · ${e.receiptPath ? t('crew.expenseReceipt') : t('crew.expenseNoReceipt')}`}
+                    </Text>
+                  </View>
+                  <Text variant="bodyStrong">{formatMoney(e.amount)}</Text>
+                </View>
+              ))}
+            </Card>
+          )}
+        </>
+      ) : null}
+
+      {job.handover && handoverDone ? (
+        <>
+          <Text variant="label" muted>
+            {t('crew.atTheEnd')}
+          </Text>
+          <ChecklistRow
+            label={
+              returnCount > 0 && job.status !== 'completed'
+                ? `${t('crew.returnPhotos')} · ${t('crew.returnCount', { count: returnCount })}`
+                : t('crew.returnPhotos')
+            }
+            done={job.status === 'completed'}
+            aside={actions.includes('return') ? t('crew.start') : undefined}
+            onPress={
+              actions.includes('return') || job.status === 'completed'
+                ? () => router.push(`/return/${job.code}`)
+                : undefined
+            }
+          />
+        </>
+      ) : null}
     </Screen>
   );
 }
@@ -343,6 +434,15 @@ const styles = StyleSheet.create({
   },
   tickDone: { backgroundColor: colors.green, borderColor: colors.green },
   checkLabel: { flex: 1 },
+  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  addButton: {
+    minHeight: touch,
+    minWidth: touch,
+    justifyContent: 'center',
+    alignItems: 'flex-end',
+  },
+  expense: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 4 },
+  expenseText: { flex: 1, gap: 2 },
   centre: { textAlign: 'center' },
   sos: {
     minHeight: 60,

@@ -119,3 +119,21 @@ export const raiseSosSchema = z.object({
 });
 
 export const markReadSchema = z.object({ ids: z.array(z.number().int().positive()).max(100) });
+
+/** Crew finish a job with the client's car: odometer, fuel and any new marks (after the four return photos). */
+export const carReturnSchema = z.object({
+  odometerKm: z.number().int().min(0).max(2_000_000),
+  fuel: z.enum(['empty', 'quarter', 'half', 'three_quarters', 'full']),
+  newMarks: z.string().trim().max(500).optional(),
+});
+
+export const ratingSchema = z.object({
+  stars: z.number().int().min(1).max(5),
+  comment: z.string().trim().max(500).optional(),
+});
+
+export const preferredSchema = z.object({ on: z.boolean() });
+
+/** The banks offered in the mocked FPX flow (no credentials are ever asked for). */
+export const FPX_BANKS = ['Maybank2u', 'CIMB Clicks', 'Public Bank', 'RHB Now', 'Hong Leong Connect', 'AmOnline', 'Bank Islam'] as const;
+export const payInvoiceSchema = z.object({ bank: z.enum(FPX_BANKS) });

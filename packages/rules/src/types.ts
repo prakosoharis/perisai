@@ -3,6 +3,7 @@ import type {
   CrewOnJob,
   FuelLevel,
   HandoverSlot,
+  ReturnSlot,
   JobEventType,
   JobStatus,
   RiderKey,
@@ -63,5 +64,7 @@ export interface JobRecord {
     fuel: FuelLevel | null;
     marks: string | null;
     confirmedAt: Date | null;
+    /** The four photos taken when the car is given back. */
+    returnPhotos: { slot: ReturnSlot; takenAt: Date }[];
   } | null;
 }

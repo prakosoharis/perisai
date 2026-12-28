@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { NAV } from '@/components/Sidebar';
 import { requireOps } from '@/server/dashboard-session';
 
-const SECTIONS = new Set(['bookings', 'crew', 'clients', 'invoices', 'reports', 'security']);
+const SECTIONS = new Set(['bookings', 'crew', 'clients', 'reports', 'security']);
 
 export default async function SectionPage({ params }: { params: Promise<{ section: string }> }) {
   await requireOps();

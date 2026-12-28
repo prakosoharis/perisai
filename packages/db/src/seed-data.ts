@@ -77,6 +77,15 @@ export interface SeedJob {
   recurrence?: { weekdays: number[]; slots: { start: string; end: string }[] };
   crewNeeded?: number;
   languagesNeeded?: string[];
+  /** A finished trip's return report, expenses and whether its invoice is paid. */
+  finished?: {
+    odometerEndKm: number;
+    fuelEnd: 'empty' | 'quarter' | 'half' | 'three_quarters' | 'full';
+    keysHanded: string;
+    completed: string;
+    parking: number[];
+    paid: boolean;
+  };
   /** What crew recorded at car handover, when the job has started. */
   handover?: { odometerKm: number; fuel: 'empty' | 'quarter' | 'half' | 'three_quarters' | 'full'; marks?: string };
 }
@@ -414,6 +423,32 @@ const place = {
 const stop = (label: string, p: Omit<SeedStop, 'label'>): SeedStop => ({ label, ...p });
 
 export const jobs: SeedJob[] = [
+  // Yesterday's trip for Sofia, finished: the Trip complete screen, invoice and payment in the demo.
+  {
+    code: 'J-0495',
+    client: 'sofia',
+    service: 'private_driver',
+    mode: 'hourly',
+    rider: 'me',
+    day: -1,
+    start: '10:00',
+    end: '15:00',
+    status: 'completed',
+    crew: ['hafiz'],
+    price: 42_400,
+    pickupArea: 'Damansara Heights',
+    stops: [
+      stop('Pickup at home', place.damansaraHome),
+      stop('Stop 2, shopping at Pavilion KL', place.pavilion),
+      stop('Stop 3, lunch in Bangsar', place.bangsarLunch),
+      stop('Home', place.damansaraHome),
+    ],
+    dressCode: 'Smart casual',
+    vehicle: "Client's Alphard",
+    note: 'Errands and a family lunch',
+    handover: { odometerKm: 31_870, fuel: 'full' },
+    finished: { odometerEndKm: 31_908, fuelEnd: 'three_quarters', keysHanded: '15:02', completed: '15:04', parking: [800, 800, 800], paid: false },
+  },
   {
     code: 'J-0500',
     client: 'lim',

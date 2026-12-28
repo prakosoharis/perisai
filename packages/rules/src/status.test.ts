@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyCrewAction,
   confirmHandover,
+  confirmReturn,
   needsHandover,
   nextCrewActions,
   type JobProgress,
@@ -87,6 +88,10 @@ describe('job flow for crew', () => {
       error: 'wrong_status',
     });
     expect(applyCrewAction(job({ status: 'in_progress' }), 'complete', at('15:00'))).toEqual({
+      ok: false,
+      error: 'return_first',
+    });
+    expect(applyCrewAction(job({ status: 'in_progress', needsHandover: false }), 'complete', at('15:00'))).toEqual({
       ok: true,
       event: 'completed',
       status: 'completed',
@@ -104,6 +109,12 @@ describe('job flow for crew', () => {
         job({ status: 'in_progress', events: ['on_the_way', 'arrived', 'handover_confirmed'] }),
         at('10:00'),
       ),
-    ).toEqual(['check_in', 'complete']);
+    ).toEqual(['check_in', 'return']);
+  });
+
+  it('completes a job with the car only after the four return photos', () => {
+    const running = job({ status: 'in_progress', events: ['on_the_way', 'handover_confirmed', 'checked_in'] });
+    expect(confirmReturn(running, 3)).toEqual({ ok: false, error: 'photos_missing' });
+    expect(confirmReturn(running, 4)).toEqual({ ok: true, event: 'completed', status: 'completed' });
   });
 });

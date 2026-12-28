@@ -22,6 +22,7 @@ import {
 import { and, eq } from 'drizzle-orm';
 import { logAccess } from './access-log';
 import { loadJobRecords } from './jobs';
+import { issueInvoice } from './invoices';
 import { notify } from './notify';
 import { loadPhoto, samplePhotoUrl, savePhoto, type StoredFile } from './storage';
 
@@ -123,6 +124,7 @@ export async function crewAction(
   const step = applyCrewAction(found.progress, input.action, opts.now ?? new Date());
   if (!step.ok) return { ok: false, status: 409, code: step.error, message: MESSAGES[step.error]! };
   await record(db, viewer, found.record.id, step, input);
+  if (step.event === 'completed') await issueInvoice(db, found.record, opts.now ?? new Date());
   if (step.event === 'on_the_way' || step.event === 'arrived') {
     const vars = {
       crew: viewer.displayName.split(' ')[0] ?? viewer.displayName,

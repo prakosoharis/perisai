@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { brand } from '@perisai/config';
-import { needsHandover } from '@perisai/rules';
+import { computeInvoice, labelInvoiceLines, needsHandover } from '@perisai/rules';
 import { addDays, HANDOVER_SLOTS, klAt, klDate, klDateString, type JobEventType } from '@perisai/shared';
 import { sql } from 'drizzle-orm';
 import type { Db } from './client';
@@ -63,7 +63,7 @@ async function seedProgress(
     events.push(['arrived', t(-22)]);
     if (handover) events.push(['handover_started', t(-19)], ['handover_confirmed', t(-16)]);
     events.push(['checked_in', t(2)]);
-    if (j.status === 'completed') events.push(['completed', endsAt]);
+    if (j.status === 'completed') events.push(['completed', j.finished ? klAt(now, j.day, j.finished.completed) : endsAt]);
   }
   await tx.insert(s.jobEvents).values(events.map(([type, at]) => ({ jobId, type, at, actorUserId: crewId })));
   // A last known position for each crew member on a live job: part way along the first leg.
@@ -103,6 +103,82 @@ async function seedProgress(
 }
 
 /**
+ * A finished job: the car return report and parking receipts (if given) and
+ * its invoice. Repeat plans are billed as a plan, so they get no invoice.
+ */
+async function seedFinish(
+  tx: Pick<Db, 'insert' | 'execute'>,
+  j: SeedJob,
+  jobId: string,
+  startsAt: Date,
+  endsAt: Date,
+  now: Date,
+) {
+  if (j.status !== 'completed') return;
+  const crewId = j.crew[0] ? stableId(j.crew[0]) : null;
+  const f = j.finished;
+  const completedAt = f ? klAt(now, j.day, f.completed) : endsAt;
+  if (f) {
+    await tx.insert(s.carReturns).values({
+      jobId,
+      odometerKm: f.odometerEndKm,
+      fuel: f.fuelEnd,
+      newMarks: null,
+      keysHandedAt: klAt(now, j.day, f.keysHanded),
+      confirmedBy: crewId,
+    });
+    await tx.insert(s.returnPhotos).values(
+      (['front', 'rear', 'left', 'right'] as const).map((slot) => ({
+        jobId,
+        slot,
+        storagePath: samplePhotoPath(slot),
+        contentType: 'image/jpeg',
+        bytes: 0,
+        takenAt: new Date(completedAt.getTime() - 4 * MINUTE),
+        uploadedBy: crewId,
+      })),
+    );
+    if (f.parking.length) {
+      await tx.insert(s.jobExpenses).values(
+        f.parking.map((amount, i) => ({
+          jobId,
+          kind: 'parking' as const,
+          amount,
+          receiptPath: 'sample/receipt.jpg',
+          receiptType: 'image/jpeg',
+          addedBy: crewId,
+          createdAt: new Date(startsAt.getTime() + (i + 1) * 60 * MINUTE),
+        })),
+      );
+    }
+  }
+  const invoice = computeInvoice({
+    service: j.service,
+    mode: j.mode,
+    rates: brand.rates,
+    bookedStart: startsAt,
+    bookedEnd: endsAt,
+    completedAt,
+    expenses: (f?.parking ?? []).map((amount) => ({ kind: 'parking' as const, amount, hasReceipt: true })),
+  });
+  if (!invoice) return;
+  const result: unknown = await tx.execute(sql`SELECT nextval('invoice_seq')::int AS n`);
+  const n = (result as { rows: { n: number }[] }).rows[0]!.n;
+  const { month, day } = klDate(startsAt);
+  const paid = f ? f.paid : true;
+  await tx.insert(s.invoices).values({
+    number: `INV-${String(month).padStart(2, '0')}${String(day).padStart(2, '0')}-${String(n).padStart(3, '0')}`,
+    jobId,
+    clientUserId: stableId(j.client),
+    lines: labelInvoiceLines(invoice.lines, j.service),
+    total: invoice.total,
+    status: paid ? 'paid' : 'unpaid',
+    issuedAt: completedAt,
+    paidAt: paid ? new Date(completedAt.getTime() + 2 * 60 * MINUTE) : null,
+  });
+}
+
+/**
  * Restores the demo data. Safe to run again at any time ("Reset demo"):
  * it clears every job, booking and log row, then upserts the demo users with
  * stable ids so existing sessions keep working.
@@ -116,9 +192,12 @@ export async function seedDemo(db: Db, { now = new Date(), password }: SeedOptio
   await db.transaction(async (tx) => {
     await tx.execute(sql`
       TRUNCATE access_log, preferred_crew, job_events, handover_photos, handovers, crew_positions, route_simulations,
-        share_links, sos_alerts, notifications, job_tags, job_crew, job_stops, jobs, bookings,
+        share_links, sos_alerts, notifications, car_returns, return_photos, job_expenses, payments, invoices,
+        trip_ratings, job_tags, job_crew, job_stops, jobs, bookings,
         settings, crew_profiles, client_places, client_profiles RESTART IDENTITY
     `);
+    // Invoice numbers continue a running series, as on the design (INV-1230-021).
+    await tx.execute(sql`SELECT setval('invoice_seq', 20)`);
 
     const upsertUser = (u: SeedUser, role: 'client' | 'ops' | 'crew') =>
       tx
@@ -232,6 +311,7 @@ export async function seedDemo(db: Db, { now = new Date(), password }: SeedOptio
         await tx.insert(s.jobTags).values(j.tags.map((tag) => ({ jobId: job!.id, tag })));
       }
       await seedProgress(tx, j, job!.id, startsAt, endsAt, now);
+      await seedFinish(tx, j, job!.id, startsAt, endsAt, now);
     }
 
     await tx.insert(s.preferredCrew).values({ clientUserId: stableId('sofia'), crewUserId: stableId('hafiz') });
