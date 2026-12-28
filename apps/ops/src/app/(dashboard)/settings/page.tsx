@@ -3,12 +3,28 @@ import { schema, DEMO_EMAIL_DOMAIN } from '@perisai/db';
 import { formatMoney, t, type ServiceKey } from '@perisai/shared';
 import { asc, eq } from 'drizzle-orm';
 import { getDb } from '@/server/db';
+import { ResetDemoButton } from '@/components/ResetDemoButton';
 import { requireOps } from '@/server/dashboard-session';
+import { resetDemoAction } from '../actions';
 
 export const dynamic = 'force-dynamic';
+// Reset demo reseeds the database from this page's server action.
+export const maxDuration = 120;
 
-export default async function SettingsPage() {
+const RESET_MESSAGES: Record<string, { text: string; warn?: boolean }> = {
+  done: { text: 'The demo is back to the sample data. Phones that were signed in stay signed in.' },
+  not_configured: { text: 'Reset is not set up: DEMO_PASSWORD is missing on the server.', warn: true },
+  forbidden: { text: 'Only ops can reset the demo.', warn: true },
+};
+
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ reset?: string }>;
+}) {
   await requireOps();
+  const { reset } = await searchParams;
+  const resetMessage = reset ? RESET_MESSAGES[reset] : undefined;
   const db = getDb();
   const [ratesRow] = await db.select().from(schema.settings).where(eq(schema.settings.key, 'rates'));
   const rates = (ratesRow?.value ?? brand.rates) as Record<ServiceKey, ServiceRates>;
@@ -35,6 +51,27 @@ export default async function SettingsPage() {
           details until there is a production security review.
         </div>
       </div>
+
+      {resetMessage ? (
+        <div className={`flash ${resetMessage.warn ? 'flash-warn' : ''}`} role="status">
+          {resetMessage.text}
+        </div>
+      ) : null}
+
+      <section className="card danger-zone" aria-labelledby="reset-title">
+        <div className="card-head">
+          <div>
+            <h2 id="reset-title" className="card-title">
+              Reset demo
+            </h2>
+            <p className="muted" style={{ margin: 0 }}>
+              Restores every booking, job, invoice, SOS alert, live position and access log line to the sample data, so
+              the demo can be run again. Demo accounts and signed-in phones are kept.
+            </p>
+          </div>
+          <ResetDemoButton action={resetDemoAction} />
+        </div>
+      </section>
 
       <section className="card">
         <h2 className="card-title">Brand</h2>

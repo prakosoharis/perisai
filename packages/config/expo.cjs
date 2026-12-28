@@ -53,7 +53,7 @@ function makeExpoConfig(opts) {
     },
     plugins: [
       'expo-router',
-      ['expo-splash-screen', { image: './assets/splash-icon.png', imageWidth: 120, backgroundColor: navy }],
+      ['expo-splash-screen', { image: './assets/splash-icon.png', imageWidth: 240, backgroundColor: navy }],
       'expo-secure-store',
       ['expo-notifications', { icon: './assets/notification-icon.png', color: brand.colors.phone.brass }],
       ['react-native-maps', { androidGoogleMapsApiKey: mapsKey }],

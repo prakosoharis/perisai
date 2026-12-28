@@ -46,6 +46,7 @@ export const accessActionEnum = pgEnum('access_action', [
   'route_unlocked',
   'login',
   'login_failed',
+  'demo_reset',
 ]);
 export const accessOutcomeEnum = pgEnum('access_outcome', ['allowed', 'blocked']);
 export const jobEventTypeEnum = pgEnum('job_event_type', [

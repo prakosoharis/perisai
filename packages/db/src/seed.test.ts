@@ -27,7 +27,7 @@ describe('demo seed', () => {
   });
 
   it('creates the dashboard jobs (and yesterday\'s finished trip), one of them waiting for crew', async () => {
-    const all = await handle.db.select().from(s.jobs);
+    const all = (await handle.db.select().from(s.jobs)).filter((j) => j.code >= 'J-0495');
     expect(all.map((j) => j.code).sort()).toEqual(
       ['J-0495', 'J-0500', 'J-0501', 'J-0503', 'J-0507', 'J-0509', 'J-0512', 'J-0516', 'J-0518', 'J-0520'].sort(),
     );
@@ -68,7 +68,7 @@ describe('demo seed', () => {
 
     await seedDemo(handle.db, { now, password: 'test-password-1' });
 
-    expect(await handle.db.select().from(s.jobs)).toHaveLength(10);
+    expect(await handle.db.select().from(s.jobs)).toHaveLength(29);
     expect((await handle.db.select().from(s.accessLog)).map((l) => l.summary)).not.toContain('extra');
     expect(await handle.db.select().from(s.sessions)).toHaveLength(1);
   });
@@ -118,5 +118,14 @@ describe('demo seed', () => {
 
   it('refuses to seed without a proper password', async () => {
     await expect(seedDemo(handle.db, { now, password: '' })).rejects.toThrow(/DEMO_PASSWORD/);
+  });
+
+  it('adds two weeks of finished, invoiced trips that end before the design invoice 021', async () => {
+    const past = (await handle.db.select().from(s.jobs)).filter((j) => j.code < 'J-0495');
+    expect(past).toHaveLength(19);
+    expect(past.every((j) => j.status === 'completed')).toBe(true);
+    const numbers = (await handle.db.select({ number: s.invoices.number }).from(s.invoices)).map((i) => Number(i.number.slice(-3)));
+    expect(Math.max(...numbers.filter((n) => n < 21))).toBe(20);
+    expect(new Set(numbers).size).toBe(numbers.length);
   });
 });

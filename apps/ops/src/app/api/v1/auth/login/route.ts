@@ -27,5 +27,13 @@ export async function POST(req: Request) {
       ? apiError(403, 'wrong_app', 'This account cannot sign in to this app.')
       : apiError(401, 'wrong_details', 'That email and password do not match.');
   }
+  await logAccess(db, {
+    viewer: { userId: result.user.id, role: result.user.role, displayName: result.user.displayName },
+    action: 'login',
+    entityType: 'app',
+    entityId: parsed.data.app,
+    summary: `${result.user.displayName} signed in to the ${parsed.data.app} app`,
+    ip: clientIp(req),
+  });
   return json({ token: result.token, expiresAt: result.expiresAt.toISOString(), user: result.user });
 }

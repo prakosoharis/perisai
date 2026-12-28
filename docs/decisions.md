@@ -122,3 +122,16 @@ Answers to the open questions from the handoff review (agreed 26 Dec 2026). SPEC
 
 - **Seed:** a finished trip J-0495 for Sofia yesterday (Hafiz, 5 h, three parking receipts, invoice INV-MMDD-021 for RM 424.00, unpaid) so Trip complete and FPX can be shown at once.
 - **Dashboard:** "Invoices and payroll" lists invoices (status, PDF) and crew pay for completed jobs over the last 30 days. The Revenue today KPI links to it with today's invoice count.
+
+## Milestone 8: security and audit, Reset demo, icons, demo builds (defaults agreed with the owner)
+
+| # | Topic | Choice |
+|---|---|---|
+| 1 | Security and audit | A dashboard page with today's numbers (blocked attempts, address views, invoice downloads, exports), the access log with filters (event, outcome, period, search) and a "Who can see what" table of the rules the API enforces. The log is append-only. |
+| 2 | Export | CSV of the filtered log at `/api/v1/audit/export`, ops only; every export is itself logged, and anyone else is blocked and logged. Fields that start with `=`, `+`, `-` or `@` are prefixed so spreadsheets do not run them as formulas. |
+| 3 | Sign-ins | Successful sign-ins are now logged too (failed ones already were). |
+| 4 | Reset demo | A button on Settings (with a confirmation) reseeds the database from the server with `DEMO_PASSWORD`. Accounts and sessions are kept, so signed-in phones stay signed in. The reset is logged as `demo_reset`. Photos uploaded to Blob during a demo are not deleted; they are no longer linked to any job. |
+| 5 | Sample history | The seed adds 19 finished, invoiced trips over the last two weeks (not for the children's school runs) so Reports, Invoices, Crew and Clients show a business already running. Their invoices end at 020, so Sofia's trip yesterday keeps invoice 021 as on the design. |
+| 6 | Other dashboard pages | Bookings, Crew, Clients and Reports are read-only lists. Crew shows experience and checks, never ratings. Clients who book under a code (VIP-07) stay behind the code on the Clients page too; the name is revealed, and logged, on a job. |
+| 7 | Icons and splash | Drawn from the brand logo by `scripts/make-icons.mjs`: the client app is a brass outline shield on navy, the crew app a navy shield with a check on brass. The splash shows the mark and the app name. These are native assets, so they need a new APK build. |
+| 8 | iPhone | The demo on iPhone uses the web preview at `/try` in Safari. A native iPhone build through EAS internal distribution (each iPhone registered) is possible later with the owner's Apple Developer account. |

@@ -13,6 +13,7 @@ import {
   clients,
   crew,
   DEMO_EMAIL_DOMAIN,
+  historyJobs,
   jobs,
   opsUsers,
   type SeedJob,
@@ -196,8 +197,10 @@ export async function seedDemo(db: Db, { now = new Date(), password }: SeedOptio
         trip_ratings, job_tags, job_crew, job_stops, jobs, bookings,
         settings, crew_profiles, client_places, client_profiles RESTART IDENTITY
     `);
-    // Invoice numbers continue a running series, as on the design (INV-1230-021).
-    await tx.execute(sql`SELECT setval('invoice_seq', 20)`);
+    // Invoice numbers run as one series: the two weeks of history end at 020, so
+    // Sofia's trip yesterday is 021, as on the design (INV-1230-021).
+    const historyInvoices = historyJobs.filter((j) => j.status === 'completed' && j.mode !== 'repeat').length;
+    await tx.execute(sql`SELECT setval('invoice_seq', ${Math.max(1, 20 - historyInvoices)})`);
 
     const upsertUser = (u: SeedUser, role: 'client' | 'ops' | 'crew') =>
       tx
@@ -253,7 +256,7 @@ export async function seedDemo(db: Db, { now = new Date(), password }: SeedOptio
     }
 
     const aisyahId = stableId('aisyah');
-    for (const j of jobs) {
+    for (const j of [...historyJobs, ...jobs]) {
       const startsAt = klAt(now, j.day, j.start);
       const endsAt = klAt(now, j.endDay ?? j.day, j.end);
       const [booking] = await tx

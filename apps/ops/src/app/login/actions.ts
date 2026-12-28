@@ -36,6 +36,14 @@ export async function signIn(_prev: LoginState, form: FormData): Promise<LoginSt
     return { error: result.reason === 'wrong_app' ? t('auth.wrongApp') : t('auth.wrongDetails') };
   }
 
+  await logAccess(db, {
+    viewer: { userId: result.user.id, role: result.user.role, displayName: result.user.displayName },
+    action: 'login',
+    entityType: 'app',
+    entityId: 'ops',
+    summary: `${result.user.displayName} signed in to the ops dashboard`,
+    ip: (await headers()).get('x-forwarded-for')?.split(',')[0] ?? null,
+  });
   (await cookies()).set(SESSION_COOKIE, result.token, {
     httpOnly: true,
     secure: env.isProduction,

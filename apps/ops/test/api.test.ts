@@ -28,6 +28,8 @@ import { POST as ackSosRoute } from '@/app/api/v1/sos/[id]/acknowledge/route';
 import { POST as resolveSosRoute } from '@/app/api/v1/sos/[id]/resolve/route';
 import { GET as noticesRoute, POST as readNoticesRoute } from '@/app/api/v1/me/notifications/route';
 import { openSosAlerts } from '@/server/sos';
+import { GET as exportLogRoute } from '@/app/api/v1/audit/export/route';
+import { resetDemo } from '@/server/demo';
 import { GET as summaryRoute } from '@/app/api/v1/jobs/[id]/summary/route';
 import { POST as expenseRoute } from '@/app/api/v1/jobs/[id]/expenses/route';
 import { PUT as returnPhotoRoute } from '@/app/api/v1/jobs/[id]/return-photos/[slot]/route';
@@ -1067,5 +1069,75 @@ describe('trip complete: profile, invoice, payment, rating, preferred driver', (
     const res = await listBookings(req('/api/v1/bookings', { token: tokens.sofia }));
     const body = (await res.json()) as { past: { code: string; invoice: { status: string } | null }[] };
     expect(body.past.find((p) => p.code === 'J-0495')?.invoice?.status).toBe('paid');
+  });
+});
+
+describe('security and audit', () => {
+  const exportLog = (token: string, query = '') => exportLogRoute(req(`/api/v1/audit/export${query}`, { token }));
+
+  it('logs every sign-in', async () => {
+    await signIn('kumar', 'crew');
+    expect(await lastLog()).toMatchObject({ action: 'login', actorLabel: 'Kumar S.', outcome: 'allowed', entityId: 'crew' });
+  });
+
+  it('exports the access log as CSV for ops, and logs the export', async () => {
+    const res = await exportLog(tokens.aisyah);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/csv');
+    const lines = (await res.text()).trim().split('\r\n');
+    expect(lines[0]).toBe('"Time (UTC)","Who","Event","Outcome","Item","Details"');
+    expect(lines.length).toBeGreaterThan(5);
+    expect(await lastLog()).toMatchObject({ action: 'export', actorLabel: 'Aisyah', entityType: 'access_log' });
+    expect((await lastLog()).summary).toBe(`Aisyah exported ${lines.length - 1} access log lines`);
+  });
+
+  it('filters the export, e.g. blocked attempts only', async () => {
+    const csv = await (await exportLog(tokens.aisyah, '?outcome=blocked&period=30d')).text();
+    const rows = csv.trim().split('\r\n').slice(1);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => r.includes('"blocked"'))).toBe(true);
+  });
+
+  it('blocks and logs anyone else who tries to export', async () => {
+    expect((await exportLog(tokens.hafiz)).status).toBe(403);
+    expect(await lastLog()).toMatchObject({ action: 'blocked', outcome: 'blocked', entityType: 'access_log' });
+    expect((await exportLog(tokens.sofia)).status).toBe(403);
+    expect((await exportLogRoute(req('/api/v1/audit/export'))).status).toBe(401);
+  });
+
+  it('resets the demo for ops only, keeping accounts and sessions', async () => {
+    const ops = { userId: stableId('aisyah'), role: 'ops' as const, displayName: 'Aisyah' };
+    const crew = { userId: stableId('hafiz'), role: 'crew' as const, displayName: 'Hafiz R.' };
+    const saved = process.env.DEMO_PASSWORD;
+    process.env.DEMO_PASSWORD = PASSWORD;
+    try {
+      expect(await resetDemo(db(), crew)).toEqual({ ok: false, code: 'forbidden' });
+      expect(await resetDemo(db(), ops, null, DEMO_NOW)).toEqual({ ok: true });
+    } finally {
+      process.env.DEMO_PASSWORD = saved;
+    }
+    // Back to the sample data: J-0495 unpaid again and no rating.
+    const [job] = await db().select().from(schema.jobs).where(eq(schema.jobs.code, 'J-0495'));
+    const [invoice] = await db().select().from(schema.invoices).where(eq(schema.invoices.jobId, job!.id));
+    expect(invoice!.status).toBe('unpaid');
+    expect(await db().select().from(schema.tripRatings)).toHaveLength(0);
+    // The log starts again from the sample lines, plus who reset it.
+    const log = await db().select().from(schema.accessLog);
+    expect(log.some((l) => l.action === 'export')).toBe(false);
+    expect(await lastLog()).toMatchObject({ action: 'demo_reset', actorLabel: 'Aisyah' });
+    // The phones stay signed in.
+    expect((await openJob(tokens.sofia, 'J-0495')).status).toBe(200);
+    expect((await openJob(tokens.hafiz, 'J-0509')).status).toBe(200);
+  });
+
+  it('refuses to reset without DEMO_PASSWORD on the server', async () => {
+    const saved = process.env.DEMO_PASSWORD;
+    delete process.env.DEMO_PASSWORD;
+    try {
+      const ops = { userId: stableId('aisyah'), role: 'ops' as const, displayName: 'Aisyah' };
+      expect(await resetDemo(db(), ops)).toEqual({ ok: false, code: 'not_configured' });
+    } finally {
+      if (saved !== undefined) process.env.DEMO_PASSWORD = saved;
+    }
   });
 });

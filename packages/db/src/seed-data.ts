@@ -6,7 +6,7 @@
  * (`day: 0` = today, `day: 1` = tomorrow). Statuses describe the day as the
  * dashboard design shows it, around 14:20.
  */
-import type { ServiceKey } from '@perisai/config';
+import { brand, type ServiceKey } from '@perisai/config';
 
 export const DEMO_EMAIL_DOMAIN = 'perisai.example';
 
@@ -662,6 +662,94 @@ export const jobs: SeedJob[] = [
 
 /** Access-log lines from the dashboard design. Only lines already in the past are seeded. */
 /** Saved places for quick booking in the client app. Area keys come from @perisai/config `areas`. */
+/** "HH:MM" plus some minutes. */
+function later(hhmm: string, minutes: number): string {
+  const [h, m] = hhmm.split(':').map(Number) as [number, number];
+  const t = h * 60 + m + minutes;
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+}
+
+type HistoryRow = [
+  code: string,
+  day: number,
+  client: string,
+  service: ServiceKey,
+  mode: 'hourly' | 'single_trip',
+  start: string,
+  end: string,
+  crew: string[],
+  stops: SeedStop[],
+  vehicle: string | null,
+  parking: number[],
+  extra?: { paid?: boolean; completed?: string; km?: number; clientAlias?: string },
+];
+
+const HISTORY: HistoryRow[] = [
+  ['J-0476', -13, 'tanholdings', 'secure_escort', 'hourly', '09:00', '13:00', ['rahman', 'lee'], [stop('Pickup at the office', place.klccOffice), stop('Bank vault', place.bankTunRazak)], "Client's Mercedes S-Class", [600]],
+  ['J-0477', -13, 'daniell', 'private_driver', 'single_trip', '19:30', '20:30', ['faizal'], [stop('Pickup at home', place.daniellHome), stop('Dinner at TRX', place.trx)], "Client's BMW 5 Series", []],
+  ['J-0478', -12, 'meiling', 'private_driver', 'hourly', '10:00', '14:00', ['siti'], [stop('Pickup at the hotel', place.bangsarHotel), stop('Pavilion KL', place.pavilion)], "Client's Mercedes V-Class", [500, 500]],
+  ['J-0479', -11, 'mutiara', 'secure_escort', 'hourly', '08:30', '12:30', ['kumar', 'azlan'], [stop('Showroom', place.mutiaraShowroom), stop('Bank vault', place.bankTunRazak)], "Client's armoured Hilux", []],
+  ['J-0480', -11, 'vip07', 'close_protection', 'hourly', '18:00', '22:00', ['rahman'], [stop('Hotel lobby', place.klcc), stop('Event hall', place.eventBukitBintang)], null, [], { clientAlias: 'VIP-07' }],
+  ['J-0481', -10, 'tanholdings', 'private_driver', 'hourly', '08:00', '12:00', ['hafiz'], [stop('Pickup at the office', place.klccOffice), stop('KL Sentral', place.klSentral)], "Client's Mercedes E-Class", [800]],
+  ['J-0482', -9, 'teras', 'secure_escort', 'hourly', '07:00', '13:00', ['kumar', 'lee'], [stop('Pickup at the office', place.terasOffice), stop('Site office', place.pahangSite)], "Client's Toyota Land Cruiser", [], { km: 182 }],
+  ['J-0483', -9, 'daniell', 'private_driver', 'single_trip', '06:00', '07:30', ['ravi'], [stop('Pickup at home', place.daniellHome), stop('KLIA departures', place.klia)], "Client's BMW 5 Series", [1200], { km: 64 }],
+  ['J-0484', -8, 'sofia', 'private_driver', 'hourly', '10:00', '14:00', ['hafiz'], [stop('Pickup at home', place.damansaraHome), stop('Pavilion KL', place.pavilion), stop('Home', place.damansaraHome)], "Client's Alphard", [800, 800]],
+  ['J-0485', -8, 'meiling', 'private_driver', 'single_trip', '20:00', '21:00', ['daniel'], [stop('Pickup at TRX', place.trx), stop('Back to the hotel', place.bangsarHotel)], "Client's Mercedes V-Class", []],
+  ['J-0486', -7, 'vip07', 'close_protection', 'hourly', '11:00', '15:00', ['lee'], [stop('Hotel lobby', place.klcc), stop('Lunch at TRX', place.trx)], null, [], { clientAlias: 'VIP-07' }],
+  ['J-0487', -6, 'mutiara', 'secure_escort', 'hourly', '09:00', '13:00', ['rahman', 'azlan'], [stop('Showroom', place.mutiaraShowroom), stop('Bank vault', place.bankTunRazak)], "Client's armoured Hilux", []],
+  ['J-0488', -6, 'tanholdings', 'private_driver', 'hourly', '14:00', '18:30', ['faizal'], [stop('Pickup at the office', place.klccOffice), stop('KLIA arrivals', place.klia)], "Client's Mercedes E-Class", [1500], { completed: '18:52', km: 71 }],
+  ['J-0489', -5, 'daniell', 'private_driver', 'hourly', '09:00', '13:00', ['siti'], [stop('Pickup at home', place.daniellHome), stop('Office tower', place.klccOffice)], "Client's BMW 5 Series", [600, 600]],
+  ['J-0490', -5, 'teras', 'secure_escort', 'single_trip', '08:00', '11:00', ['kumar', 'ravi'], [stop('Pickup at the office', place.terasOffice), stop('Site office', place.pahangSite)], "Client's Toyota Land Cruiser", [], { km: 91 }],
+  ['J-0491', -4, 'daniell', 'private_driver', 'single_trip', '18:30', '19:30', ['hafiz'], [stop('Pickup at TRX', place.trx), stop('Home', place.daniellHome)], "Client's BMW 5 Series", [], { paid: false }],
+  ['J-0492', -3, 'meiling', 'private_driver', 'hourly', '09:30', '13:30', ['azlan'], [stop('Pickup at the hotel', place.bangsarHotel), stop('Pavilion KL', place.pavilion)], "Client's Mercedes V-Class", [700]],
+  ['J-0493', -3, 'vip07', 'close_protection', 'hourly', '19:00', '23:00', ['kumar'], [stop('Hotel lobby', place.klcc), stop('Event hall', place.eventBukitBintang)], null, [], { clientAlias: 'VIP-07' }],
+  ['J-0494', -2, 'tanholdings', 'secure_escort', 'hourly', '10:00', '14:00', ['rahman', 'lee'], [stop('Pickup at the office', place.klccOffice), stop('Bank vault', place.bankTunRazak)], "Client's Mercedes S-Class", [600], { paid: false }],
+];
+
+/**
+ * Finished trips of the last two weeks, so Reports, Invoices, Crew and Clients
+ * show a business that is already running. All sample data. There are at most
+ * 19 invoices here so Sofia's trip yesterday is invoice 021, as on the design.
+ */
+export const historyJobs: SeedJob[] = HISTORY.map(
+  ([code, day, client, service, mode, start, end, crewKeys, stops, vehicle, parking, extra = {}]) => {
+    const rate = brand.rates[service];
+    const [sh, sm] = start.split(':').map(Number) as [number, number];
+    const [eh, em] = end.split(':').map(Number) as [number, number];
+    const hours = (eh * 60 + em - sh * 60 - sm) / 60;
+    const completed = extra.completed ?? later(end, 3);
+    const startKm = 20_000 + Number(code.slice(2)) * 7;
+    return {
+      code,
+      client,
+      service,
+      mode,
+      rider: 'me',
+      day,
+      start,
+      end,
+      status: 'completed',
+      crew: crewKeys,
+      price: mode === 'hourly' ? Math.round(Math.max(hours, rate.minimumHours) * rate.hourly) : rate.singleTrip,
+      pickupArea: stops[0]!.area,
+      stops,
+      vehicle: vehicle ?? undefined,
+      clientAlias: extra.clientAlias,
+      crewNeeded: crewKeys.length,
+      finished: vehicle
+        ? {
+            odometerEndKm: startKm + (extra.km ?? 24 + (Number(code.slice(2)) % 5) * 6),
+            fuelEnd: 'three_quarters',
+            keysHanded: later(completed, -2),
+            completed,
+            parking,
+            paid: extra.paid ?? true,
+          }
+        : undefined,
+    } satisfies SeedJob;
+  },
+);
+
 export const clientPlaces: { client: string; label: string; address: string; area: string; lat: number; lng: number }[] = [
   { client: 'sofia', label: 'Home', ...place.damansaraHome, area: 'damansara-heights' },
   { client: 'sofia', label: 'Office', ...place.klccOffice, area: 'klcc' },

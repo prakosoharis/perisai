@@ -38,7 +38,12 @@ export function DataProtection({
           </li>
         ))}
       </ul>
-      <h3 className="section-label">Access log</h3>
+      <h3 className="section-label">
+        Access log{' '}
+        <a href="/security" className="protection-link">
+          Open full log
+        </a>
+      </h3>
       {log.length === 0 ? (
         <p className="fine">Nothing logged yet today.</p>
       ) : (

@@ -1,10 +1,12 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { assignCrew, unassignCrew } from '@/server/assign';
 import { requireOps } from '@/server/dashboard-session';
 import { getDb } from '@/server/db';
+import { resetDemo } from '@/server/demo';
 import { startSimulation, stopSimulation } from '@/server/live';
 import { acknowledgeSos, resolveSos } from '@/server/sos';
 
@@ -67,4 +69,13 @@ export async function resolveSosAction(form: FormData): Promise<void> {
   const id = String(form.get('id') ?? '');
   if (UUID.test(id)) await resolveSos(getDb(), viewer, id);
   revalidatePath('/', 'layout');
+}
+
+/** "Reset demo" on the Settings page: back to the sample data. */
+export async function resetDemoAction(): Promise<void> {
+  const viewer = await requireOps();
+  const ip = (await headers()).get('x-forwarded-for')?.split(',')[0] ?? null;
+  const result = await resetDemo(getDb(), viewer, ip);
+  revalidatePath('/', 'layout');
+  redirect(`/settings?reset=${result.ok ? 'done' : result.code}`);
 }

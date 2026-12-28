@@ -913,3 +913,101 @@ button {
 .nowrap {
   white-space: nowrap;
 }
+
+/* Security and audit */
+a.btn-outline,
+a.btn-dark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+.audit-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.audit-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.audit-filters label.grow {
+  flex: 1 1 200px;
+}
+.audit-filters select,
+.audit-filters input {
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--card);
+}
+.audit-filters .filter {
+  min-height: 36px;
+}
+.danger-zone {
+  border-color: #e7c3bf;
+}
+.btn-danger {
+  min-height: 44px;
+  border-radius: 8px;
+  border: 1px solid #b3261e;
+  background: #b3261e;
+  color: #fff;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 0 18px;
+  cursor: pointer;
+}
+.btn-danger:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.protection-link {
+  color: var(--brass);
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+  margin-left: 8px;
+}
+
+/* Reports */
+.report-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.report-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.report-axis {
+  fill: var(--muted);
+  font-size: 11px;
+}
+.report-mark {
+  fill: #3a4b60;
+}
+.report-mark-today {
+  fill: var(--sidebar);
+}
+.report-bar:hover .report-mark {
+  fill: var(--sidebar);
+}
+.report-table summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 8px;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+}
