@@ -16,9 +16,14 @@ import { POST as progressRoute } from '@/app/api/v1/jobs/[id]/progress/route';
 import { POST as handoverRoute } from '@/app/api/v1/jobs/[id]/handover/route';
 import { GET as getPhoto, PUT as putPhoto } from '@/app/api/v1/jobs/[id]/photos/[slot]/route';
 import { POST as dutyRoute } from '@/app/api/v1/me/duty/route';
+import { POST as locationRoute } from '@/app/api/v1/me/location/route';
+import { GET as liveRoute } from '@/app/api/v1/jobs/[id]/live/route';
+import { POST as shareRoute } from '@/app/api/v1/jobs/[id]/share/route';
+import { DELETE as stopSimRoute, POST as simRoute } from '@/app/api/v1/jobs/[id]/simulation/route';
+import { GET as sharedRoute } from '@/app/api/v1/share/[token]/route';
 import { GET as listBookings, POST as postBooking } from '@/app/api/v1/bookings/route';
 import { getDbHandle } from '@/server/db';
-import type { JobView } from '@perisai/shared';
+import type { JobView, LiveTrip, SharedTrip } from '@perisai/shared';
 import { randomUUID } from 'node:crypto';
 
 const PASSWORD = 'test-password-1';
@@ -714,5 +719,110 @@ describe('crew app: job flow, car handover and photos', () => {
     const on = await duty(tokens.rahman, true);
     expect(((await on.json()) as { user: { onDuty: boolean } }).user.onDuty).toBe(true);
     expect((await duty(tokens.sofia, true)).status).toBe(403);
+  });
+});
+
+describe('live location', () => {
+  const live = async (token: string, code: string) => {
+    const res = await liveRoute(req(`/api/v1/jobs/${code}/live`, { token }), { params: Promise.resolve({ id: code }) });
+    return { status: res.status, body: (await res.json()) as { trip: LiveTrip } };
+  };
+  const report = async (token: string, lat: number, lng: number) => {
+    const res = await locationRoute(req('/api/v1/me/location', { method: 'POST', token, body: JSON.stringify({ lat, lng }) }));
+    return { status: res.status, body: (await res.json()) as { tracking: boolean; job: string | null } };
+  };
+  const simulate = async (token: string, code: string, stop = false) => {
+    const route = stop ? stopSimRoute : simRoute;
+    const res = await route(req(`/api/v1/jobs/${code}/simulation`, { method: stop ? 'DELETE' : 'POST', token }), {
+      params: Promise.resolve({ id: code }),
+    });
+    return res.status;
+  };
+  const share = async (token: string, code: string) => {
+    const res = await shareRoute(req(`/api/v1/jobs/${code}/share`, { method: 'POST', token }), { params: Promise.resolve({ id: code }) });
+    return { status: res.status, body: (await res.json()) as { path: string; url: string } };
+  };
+  const shared = async (path: string) => {
+    const token = path.split('/').pop()!;
+    const res = await sharedRoute(req(`/api/v1/share/${token}`), { params: Promise.resolve({ token }) });
+    return { status: res.status, body: (await res.json()) as { trip: SharedTrip } };
+  };
+
+  it('shows the client their crew live, with the next stop and an ETA', async () => {
+    const { status, body } = await live(tokens.sofia, 'J-0509');
+    expect(status).toBe(200);
+    expect(body.trip).toMatchObject({ live: true, status: 'in_progress' });
+    expect(body.trip.position).toMatchObject({ source: 'device' });
+    expect(body.trip.stops).toHaveLength(4);
+    expect(body.trip.next?.etaMinutes).toBeGreaterThan(0);
+    expect((await live(tokens.aisyah, 'J-0509')).status).toBe(200);
+  });
+
+  it('keeps other clients and crew out, and logs it', async () => {
+    expect((await live(tokens.lim, 'J-0509')).status).toBe(403);
+    expect(await lastLog()).toMatchObject({ action: 'blocked', entityId: 'J-0509' });
+    expect((await live(tokens.hafiz, 'J-0509')).status).toBe(403);
+  });
+
+  it('shares no position before the crew is on the way', async () => {
+    const { body } = await live(tokens.aisyah, 'J-0518');
+    expect(body.trip).toMatchObject({ live: false, position: null, next: null });
+  });
+
+  it("files a crew phone's position under the live job and shows it to the client", async () => {
+    vi.setSystemTime(new Date(DEMO_NOW.getTime() + 60_000));
+    const res = await report(tokens.hafiz, 3.149, 101.71);
+    expect(res).toEqual({ status: 200, body: { tracking: true, job: 'J-0509' } });
+    const { body } = await live(tokens.sofia, 'J-0509');
+    expect(body.trip.position).toMatchObject({ lat: 3.149, lng: 101.71, source: 'device' });
+    // A second report within three seconds is dropped.
+    await report(tokens.hafiz, 3.0, 101.0);
+    expect((await live(tokens.sofia, 'J-0509')).body.trip.position).toMatchObject({ lat: 3.149 });
+  });
+
+  it('tells crew without a live job to stop sending, and refuses clients', async () => {
+    expect((await report(tokens.daniel, 3.1, 101.7)).body).toEqual({ tracking: false, job: null });
+    expect((await report(tokens.sofia, 3.1, 101.7)).status).toBe(403);
+  });
+
+  it('lets ops run the demo route simulation, which moves the marker along the route', async () => {
+    expect(await simulate(tokens.sofia, 'J-0509')).toBe(403);
+    expect(await simulate(tokens.aisyah, 'J-0518')).toBe(409); // not under way
+    expect(await simulate(tokens.aisyah, 'J-0509')).toBe(200);
+    const start = (await live(tokens.sofia, 'J-0509')).body.trip;
+    expect(start.position).toMatchObject({ source: 'simulated', lat: start.stops[0]!.lat, lng: start.stops[0]!.lng });
+    vi.setSystemTime(new Date(Date.now() + 60_000));
+    const later = (await live(tokens.sofia, 'J-0509')).body.trip;
+    expect(later.position!.lat).not.toBe(start.position!.lat);
+    expect(later.next?.seq).toBeGreaterThan(1);
+    expect(await simulate(tokens.aisyah, 'J-0509', true)).toBe(200);
+    expect((await live(tokens.sofia, 'J-0509')).body.trip.position).toMatchObject({ source: 'device' });
+  });
+
+  it('gives the client one share-trip link that shows family the trip without addresses', async () => {
+    const first = await share(tokens.sofia, 'J-0509');
+    expect(first.status).toBe(200);
+    expect(first.body.path).toMatch(/^\/share\/[A-Za-z0-9_-]{20,}$/);
+    expect((await share(tokens.sofia, 'J-0509')).body.path).toBe(first.body.path);
+    expect((await share(tokens.lim, 'J-0509')).status).toBe(403);
+
+    const before = (await db().select().from(schema.accessLog).where(eq(schema.accessLog.action, 'live_view'))).length;
+    const view = await shared(first.body.path);
+    expect(view.status).toBe(200);
+    expect(view.body.trip).toMatchObject({ crewFirstName: 'Hafiz', status: 'in_progress' });
+    const text = JSON.stringify(view.body);
+    expect(text).not.toContain('Jalan Batai');
+    expect(text).not.toContain('Sofia');
+    expect(text).not.toMatch(/\+60/);
+    await shared(first.body.path);
+    const after = await db().select().from(schema.accessLog).where(eq(schema.accessLog.action, 'live_view'));
+    expect(after.length).toBe(before + 1);
+    expect(after.at(-1)?.summary).toContain('J-0509');
+  });
+
+  it('stops a share link an hour after the trip, and refuses made-up links', async () => {
+    const lim = await share(tokens.lim, 'J-0500'); // done this morning
+    expect((await shared(lim.body.path)).status).toBe(410);
+    expect((await shared('/share/not-a-real-token-at-all-123')).status).toBe(404);
   });
 });

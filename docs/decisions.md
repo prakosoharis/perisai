@@ -79,3 +79,16 @@ Answers to the open questions from the handoff review (agreed 26 Dec 2026). SPEC
 - **Duty status.** Crew go on or off duty from the app header; going off duty ends the shift, which starts the rest period the match score checks.
 - **SOS button** is on the job screen as designed; until milestone 6 it explains that SOS is not connected yet.
 
+
+## Milestone 5: live location (defaults agreed with the owner)
+
+| # | Topic | Choice |
+|---|---|---|
+| 1 | Maps | Leaflet with OpenStreetMap tiles everywhere: the client app (an Expo DOM component, so a WebView in the apps and a page element on the web), the dashboard and the share page. Agreed with the owner instead of react-native-maps: one map for apps, web preview and dashboard, and no Google Maps key or billing. |
+| 2 | Crew location | Every ~10 s or 25 m while the crew member is on duty and has a job under way; also with the phone locked in the Android build (foreground service with a notification). Expo Go and the web preview send only while open. It stops when no job is live. |
+| 3 | Demo simulator | Ops presses "Simulate J-…" on the Today page; the crew marker drives the job's route in 3 minutes. Computed on every read from the start time, so nothing runs in the background. |
+| 4 | ETA | Straight-line distance x 1.3 at 30 km/h; the route is drawn as straight lines between stops (road routing needs a paid service). |
+| 5 | Share-trip link | A random token per job; the page shows the crew member's first name, the status, the live position and the next area with an ETA, without addresses, phone numbers or the client's name. It works until an hour after the trip; each viewer is logged as `live_view` once per 30 minutes. |
+
+- **Who sees a position:** ops for all crew on duty; the client only for crew on their own job and only while it is under way; a share link only for its job. Anyone else gets 403 and a `blocked` log line.
+- **Seeded jobs under way** start with a last known position part way along the first leg, so the maps are not empty when the demo opens.

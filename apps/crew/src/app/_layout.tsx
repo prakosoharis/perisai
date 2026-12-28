@@ -9,6 +9,8 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { API_URL } from '@/lib/config';
+// Registers the background location task before anything else runs.
+import '@/lib/location';
 
 void SplashScreen.preventAutoHideAsync();
 

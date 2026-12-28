@@ -100,3 +100,13 @@ export const handoverConfirmSchema = z.object({
 
 /** Crew go on or off duty from the app header. */
 export const dutySchema = z.object({ onDuty: z.boolean() });
+
+/** A crew phone reports its position. */
+export const positionReportSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  heading: z.number().min(0).max(360).nullish(),
+  speed: z.number().min(0).max(100).nullish(),
+  accuracy: z.number().min(0).max(100_000).nullish(),
+  at: z.string().datetime().optional(),
+});

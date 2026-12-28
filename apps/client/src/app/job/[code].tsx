@@ -2,6 +2,7 @@ import { formatRange, formatTime, HANDOVER_SLOTS, t, type JobEventView } from '@
 import {
   AuthImage,
   Avatar,
+  Button,
   Card,
   colors,
   radius,
@@ -62,6 +63,10 @@ export default function ClientJob() {
           {`${t(`modes.${job.mode}`)} · ${job.pickupArea}`}
         </Text>
       </Card>
+
+      {['en_route', 'handover', 'in_progress'].includes(job.status) ? (
+        <Button label={t('live.viewLive')} onPress={() => router.push(`/trip/${job.code}`)} />
+      ) : null}
 
       {job.crew.length ? (
         <Card>

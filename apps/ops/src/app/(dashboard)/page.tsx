@@ -2,6 +2,7 @@ import { formatDay, formatMoney, formatTime, klAt, t, type JobView } from '@peri
 import Link from 'next/link';
 import { AutoRefresh } from '@/components/AutoRefresh';
 import { DataProtection } from '@/components/DataProtection';
+import { LiveMapCard } from '@/components/LiveMapCard';
 import { NeedsCrewPanel } from '@/components/NeedsCrewPanel';
 import { StatusChip } from '@/components/StatusChip';
 import { assignPanel, needsCrewQueue } from '@/server/assign';
@@ -9,6 +10,7 @@ import { LIVE, protectionFacts, recentAccessLog, todayKpis } from '@/server/dash
 import { requireOps } from '@/server/dashboard-session';
 import { getDb } from '@/server/db';
 import { listJobsForViewer } from '@/server/jobs';
+import { crewMap } from '@/server/live';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,7 +48,11 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const jobs = allJobs.filter((j) => new Date(j.startsAt).getTime() < until);
   const todayJobs = jobs.filter((j) => formatDay(j.startsAt) === today);
   const selected = params.assign && /^J-\d{4,}$/.test(params.assign) ? params.assign : queue[0]?.code;
-  const [kpis, panel] = await Promise.all([todayKpis(db, todayJobs), selected ? assignPanel(db, selected, now) : null]);
+  const [kpis, panel, map] = await Promise.all([
+    todayKpis(db, todayJobs),
+    selected ? assignPanel(db, selected, now) : null,
+    crewMap(db, now),
+  ]);
   const facts = protectionFacts(todayJobs);
 
   const filter = FILTERS.find((f) => f.key === params.filter) ?? FILTERS[0];
@@ -98,17 +104,13 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       </section>
 
       <div className="grid-2">
-        <section className="card map-placeholder" aria-labelledby="map-title">
-          <div className="card-head">
-            <h2 id="map-title" className="card-title">
-              Live map
-            </h2>
-            <span className="muted small">Live location comes in milestone 5</span>
-          </div>
-          <div className="map-empty">
-            <p>Crew positions and SOS alerts will show here.</p>
-          </div>
-        </section>
+        <LiveMapCard
+          crew={map.crew}
+          simulating={map.simulating}
+          liveJobs={jobs
+            .filter((j) => LIVE.includes(j.status))
+            .map((j) => ({ code: j.code, crew: j.crew.map((c) => c.displayName).join(', ') }))}
+        />
         <NeedsCrewPanel panel={panel} queue={queue} result={params.result} now={now} />
       </div>
 

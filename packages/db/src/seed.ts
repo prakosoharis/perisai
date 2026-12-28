@@ -45,7 +45,14 @@ const MINUTE = 60_000;
  * The timeline (and car handover with sample photos) for a seeded job that is
  * already under way or done, so the demo opens on a day in progress.
  */
-async function seedProgress(tx: Pick<Db, 'insert'>, j: SeedJob, jobId: string, startsAt: Date, endsAt: Date) {
+async function seedProgress(
+  tx: Pick<Db, 'insert'>,
+  j: SeedJob,
+  jobId: string,
+  startsAt: Date,
+  endsAt: Date,
+  now: Date,
+) {
   const started = ['handover', 'in_progress', 'completed'].includes(j.status);
   if (j.status !== 'en_route' && !started) return;
   const crewId = j.crew[0] ? stableId(j.crew[0]) : null;
@@ -59,6 +66,20 @@ async function seedProgress(tx: Pick<Db, 'insert'>, j: SeedJob, jobId: string, s
     if (j.status === 'completed') events.push(['completed', endsAt]);
   }
   await tx.insert(s.jobEvents).values(events.map(([type, at]) => ({ jobId, type, at, actorUserId: crewId })));
+  // A last known position for each crew member on a live job: part way along the first leg.
+  if (j.status !== 'completed' && j.stops.length > 0) {
+    const [a, b = a] = j.stops;
+    const share = j.status === 'en_route' ? 0.3 : 0.7;
+    await tx.insert(s.crewPositions).values(
+      j.crew.map((key, i) => ({
+        crewUserId: stableId(key),
+        jobId,
+        lat: a!.lat + (b!.lat - a!.lat) * share + i * 0.0004,
+        lng: a!.lng + (b!.lng - a!.lng) * share + i * 0.0004,
+        at: new Date(Math.min(now.getTime() - 20_000, endsAt.getTime())),
+      })),
+    );
+  }
   if (!started || !handover) return;
   await tx.insert(s.handoverPhotos).values(
     HANDOVER_SLOTS.map((slot, i) => ({
@@ -94,7 +115,8 @@ export async function seedDemo(db: Db, { now = new Date(), password }: SeedOptio
 
   await db.transaction(async (tx) => {
     await tx.execute(sql`
-      TRUNCATE access_log, preferred_crew, job_events, handover_photos, handovers, job_tags, job_crew, job_stops, jobs, bookings,
+      TRUNCATE access_log, preferred_crew, job_events, handover_photos, handovers, crew_positions, route_simulations,
+        share_links, job_tags, job_crew, job_stops, jobs, bookings,
         settings, crew_profiles, client_places, client_profiles RESTART IDENTITY
     `);
 
@@ -209,7 +231,7 @@ export async function seedDemo(db: Db, { now = new Date(), password }: SeedOptio
       if (j.tags?.length) {
         await tx.insert(s.jobTags).values(j.tags.map((tag) => ({ jobId: job!.id, tag })));
       }
-      await seedProgress(tx, j, job!.id, startsAt, endsAt);
+      await seedProgress(tx, j, job!.id, startsAt, endsAt, now);
     }
 
     await tx.insert(s.preferredCrew).values({ clientUserId: stableId('sofia'), crewUserId: stableId('hafiz') });

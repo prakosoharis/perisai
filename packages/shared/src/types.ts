@@ -194,3 +194,33 @@ export interface BookingIssueBody {
   error: { code: 'invalid_booking'; message: string };
   issues: { field: string; code: string }[];
 }
+
+/** Where a crew member is, live. `simulated` positions come from the demo route simulator. */
+export interface LivePosition {
+  lat: number;
+  lng: number;
+  heading: number | null;
+  at: string;
+  source: 'device' | 'simulated';
+}
+
+/** The client's (or ops') view of a trip under way, from GET /api/v1/jobs/{code}/live. */
+export interface LiveTrip {
+  code: string;
+  status: JobStatus;
+  /** True while the crew position is shared (on the way until done). */
+  live: boolean;
+  position: LivePosition | null;
+  stops: { seq: number; label: string; area: string; lat: number; lng: number }[];
+  next: { seq: number; label: string; area: string; etaMinutes: number | null } | null;
+}
+
+/** What a share-trip link shows family: no addresses, phone numbers or client name. */
+export interface SharedTrip {
+  crewFirstName: string;
+  status: JobStatus;
+  startsAt: string;
+  endsAt: string;
+  position: LivePosition | null;
+  next: { area: string; etaMinutes: number | null } | null;
+}

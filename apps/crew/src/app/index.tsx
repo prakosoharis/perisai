@@ -16,12 +16,16 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { JobSummary } from '@/components/JobSummary';
 import { API_URL } from '@/lib/config';
+import { useLocationSharing } from '@/lib/location';
 
 export default function Home() {
   const { user, api, signOut, setUser } = useAuth();
   const { data, error } = useLive(() => api.jobs(), 5000);
   const [switching, setSwitching] = useState(false);
   const onDuty = !!user?.onDuty;
+  const liveJob =
+    data?.jobs.some((j) => ['en_route', 'handover', 'in_progress'].includes(j.status)) ?? false;
+  const location = useLocationSharing(onDuty && liveJob);
 
   async function toggleDuty() {
     setSwitching(true);
@@ -69,6 +73,19 @@ export default function Home() {
         </Pressable>
       </View>
 
+      {location.sharing ? (
+        <View style={styles.sharing} accessibilityLiveRegion="polite">
+          <View style={[styles.dot, { backgroundColor: colors.green }]} />
+          <Text variant="caption" color={colors.green} style={styles.flex}>
+            {t('crew.sharingLocation')}
+          </Text>
+        </View>
+      ) : location.denied ? (
+        <Text variant="caption" color={colors.danger}>
+          {t('crew.locationNeeded')}
+        </Text>
+      ) : null}
+
       <Text variant="label" muted>
         {t('crew.myJobs')}
       </Text>
@@ -110,4 +127,14 @@ const styles = StyleSheet.create({
   },
   dutyText: { fontFamily: fonts.bodySemibold },
   dot: { width: 8, height: 8, borderRadius: 4 },
+  flex: { flex: 1 },
+  sharing: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.greenSoft,
+    borderRadius: 12,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+  },
 });

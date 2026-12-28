@@ -63,7 +63,13 @@ function NextBooking() {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${t('client.next')}: ${t(`services.${next.service}`)}, ${formatRange(next.next.startsAt, next.next.endsAt)}, ${who}`}
-      onPress={() => router.push(`/job/${next.next!.code}`)}
+      onPress={() =>
+        router.push(
+          ['en_route', 'handover', 'in_progress'].includes(next.next!.status)
+            ? `/trip/${next.next!.code}`
+            : `/job/${next.next!.code}`,
+        )
+      }
       style={({ pressed }) => [styles.next, pressed && { opacity: 0.8 }]}
     >
       <View style={styles.nextText}>

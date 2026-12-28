@@ -1,6 +1,15 @@
 import type { BookingRequestInput, LoginRequest } from './schemas';
 import type { CrewAction, FuelLevel, HandoverSlot } from './types';
-import type { ApiErrorBody, BookingIssueBody, BookingOptions, BookingSummary, JobView, SessionUser } from './types';
+import type {
+  ApiErrorBody,
+  BookingIssueBody,
+  BookingOptions,
+  BookingSummary,
+  JobView,
+  LiveTrip,
+  SessionUser,
+  SharedTrip,
+} from './types';
 
 export class ApiError extends Error {
   constructor(
@@ -85,6 +94,12 @@ export function createApiClient({ baseUrl, getToken, fetchImpl = fetch }: ApiCli
         method: 'POST',
         body: JSON.stringify(input),
       }),
+    liveTrip: (code: string) => request<{ trip: LiveTrip }>(`/jobs/${encodeURIComponent(code)}/live`),
+    shareTrip: (code: string) =>
+      request<{ path: string; url: string }>(`/jobs/${encodeURIComponent(code)}/share`, { method: 'POST' }),
+    sharedTrip: (token: string) => request<{ trip: SharedTrip }>(`/share/${encodeURIComponent(token)}`),
+    reportPosition: (p: { lat: number; lng: number; heading?: number | null; speed?: number | null; accuracy?: number | null; at?: string }) =>
+      request<{ tracking: boolean; job: string | null }>('/me/location', { method: 'POST', body: JSON.stringify(p) }),
     setDuty: (onDuty: boolean) =>
       request<{ user: SessionUser }>('/me/duty', { method: 'POST', body: JSON.stringify({ onDuty }) }),
     /** Absolute URL for an API path such as a handover photo's `path`. */

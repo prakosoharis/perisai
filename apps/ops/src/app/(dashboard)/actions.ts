@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { assignCrew, unassignCrew } from '@/server/assign';
 import { requireOps } from '@/server/dashboard-session';
 import { getDb } from '@/server/db';
+import { startSimulation, stopSimulation } from '@/server/live';
 
 const JOB_CODE = /^J-\d{4,}$/;
 
@@ -27,4 +28,24 @@ export async function assignAction(form: FormData): Promise<void> {
 /** "Undo" next to an assigned crew member. */
 export async function unassignAction(form: FormData): Promise<void> {
   await change(form, unassignCrew);
+}
+
+async function simulation(form: FormData, start: boolean): Promise<never> {
+  const viewer = await requireOps();
+  const code = String(form.get('job') ?? '');
+  if (JOB_CODE.test(code)) {
+    if (start) await startSimulation(getDb(), viewer, code);
+    else await stopSimulation(getDb(), viewer, code);
+  }
+  revalidatePath('/');
+  redirect('/');
+}
+
+/** "Simulate J-0509": the crew marker drives the job's route for the demo. */
+export async function simulateAction(form: FormData): Promise<void> {
+  await simulation(form, true);
+}
+
+export async function stopSimulationAction(form: FormData): Promise<void> {
+  await simulation(form, false);
 }

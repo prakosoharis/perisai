@@ -290,6 +290,51 @@ export const handovers = pgTable('handovers', {
   confirmedBy: uuid('confirmed_by').references(() => users.id),
 });
 
+/** Where crew were, as their phones reported it. The newest row per person is their live position. */
+export const crewPositions = pgTable(
+  'crew_positions',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    crewUserId: uuid('crew_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The live job at the time, if any. */
+    jobId: uuid('job_id').references(() => jobs.id, { onDelete: 'set null' }),
+    lat: doublePrecision('lat').notNull(),
+    lng: doublePrecision('lng').notNull(),
+    heading: doublePrecision('heading'),
+    speed: doublePrecision('speed'),
+    accuracy: doublePrecision('accuracy'),
+    at: ts('at').notNull().defaultNow(),
+  },
+  (t) => [index('crew_positions_crew_at_idx').on(t.crewUserId, t.at), index('crew_positions_job_idx').on(t.jobId)],
+);
+
+/** A demo route simulation: the crew marker drives the job's route from `startedAt`. */
+export const routeSimulations = pgTable('route_simulations', {
+  jobId: uuid('job_id')
+    .primaryKey()
+    .references(() => jobs.id, { onDelete: 'cascade' }),
+  startedAt: ts('started_at').notNull(),
+  seconds: integer('seconds').notNull(),
+  startedBy: uuid('started_by').references(() => users.id),
+});
+
+/** A share-trip link the client sends to family: a random token that shows one trip, live. */
+export const shareLinks = pgTable(
+  'share_links',
+  {
+    token: text('token').primaryKey(),
+    jobId: uuid('job_id')
+      .notNull()
+      .references(() => jobs.id, { onDelete: 'cascade' }),
+    createdBy: uuid('created_by').references(() => users.id),
+    createdAt: createdAt(),
+    revokedAt: ts('revoked_at'),
+  },
+  (t) => [index('share_links_job_idx').on(t.jobId)],
+);
+
 export const jobTags = pgTable(
   'job_tags',
   {
